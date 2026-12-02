@@ -376,6 +376,23 @@ test("an imported allOf keeps its closed members through toJSONSchema", () => {
   expect(fromJSONSchema(json).safeParse({ a: 1, role: "admin" }).success).toBe(false);
 });
 
+test("exporting many intersections does not scan a list per intersection", () => {
+  const shape: Record<string, z.ZodType> = {};
+  for (let i = 0; i < 300; i++) shape[`k${i}`] = z.string().and(z.string()).and(z.string());
+  let walked = 0;
+  const { includes } = Array.prototype;
+  Array.prototype.includes = function (this: unknown[], ...args: [unknown, number?]) {
+    walked += this.length;
+    return includes.apply(this, args);
+  };
+  try {
+    z.toJSONSchema(z.object(shape));
+  } finally {
+    Array.prototype.includes = includes;
+  }
+  expect(walked).toBeLessThan(10_000);
+});
+
 test("allOf with empty array", () => {
   // Empty allOf without explicit type returns any
   const schema1 = fromJSONSchema({
