@@ -2866,6 +2866,8 @@ export interface $ZodIntersectionDef<Left extends SomeType = $ZodType, Right ext
   type: "intersection";
   left: Left;
   right: Right;
+  /** Reports every key either side rejects, as JSON Schema's `allOf` does. */
+  independent?: boolean | undefined;
 }
 
 export interface $ZodIntersectionInternals<A extends SomeType = $ZodType, B extends SomeType = $ZodType>
@@ -2896,11 +2898,11 @@ export const $ZodIntersection: core.$constructor<$ZodIntersection> = /*@__PURE__
 
       if (async) {
         return Promise.all([left, right]).then(([left, right]) => {
-          return handleIntersectionResults(payload, left, right);
+          return handleIntersectionResults(payload, left, right, def.independent);
         });
       }
 
-      return handleIntersectionResults(payload, left, right);
+      return handleIntersectionResults(payload, left, right, def.independent);
     };
   }
 );
@@ -2951,7 +2953,12 @@ export function mergeValues(
   return { valid: true, data: merged };
 }
 
-function handleIntersectionResults(result: ParsePayload, left: ParsePayload, right: ParsePayload): ParsePayload {
+function handleIntersectionResults(
+  result: ParsePayload,
+  left: ParsePayload,
+  right: ParsePayload,
+  independent?: boolean
+): ParsePayload {
   // Track which side(s) reject each key. A key rejection is reported only when BOTH sides reject it, so a key owned by one branch survives the other's key schema. strictObject reports these as unrecognized_keys; a record with an open key schema reports one invalid_key per key.
   const unrecKeys = new Map<string, { l?: true; r?: true; u?: true }>();
   let unrecIssue: errors.$ZodRawIssue | undefined;
@@ -2959,6 +2966,7 @@ function handleIntersectionResults(result: ParsePayload, left: ParsePayload, rig
 
   const collect = (iss: errors.$ZodRawIssue, side: "l" | "r"): boolean => {
     let keys: string[];
+    if (independent) return false;
     if (iss.code === "unrecognized_keys" && !iss.path?.length) {
       unrecIssue ??= iss;
       keys = iss.keys as string[];
