@@ -328,6 +328,71 @@ test("allOf schema", () => {
   expect(result.age).toBe(30);
 });
 
+test("a composed schema rejects whatever one of its members rejects alone", () => {
+  const n = { type: "number" } as const;
+  // each rejects `{ a: 1, role: "admin" }` and accepts `{ a: 1 }`
+  const members: Record<string, z.core.JSONSchema.JSONSchema> = {
+    closed: { type: "object", properties: { a: n }, additionalProperties: false },
+    "additionalProperties not": { type: "object", properties: { a: n }, additionalProperties: { not: {} } },
+    "closed patternProperties": { type: "object", patternProperties: { "^a": n }, additionalProperties: false },
+    propertyNames: { type: "object", propertyNames: { pattern: "^a" } },
+    "property const": { type: "object", properties: { role: { const: "user" } } },
+    maxProperties: { type: "object", maxProperties: 1 },
+  };
+  const siblings: z.core.JSONSchema.JSONSchema[] = [
+    {},
+    true as any,
+    { type: "object" },
+    { required: ["a"] },
+    { type: "object", properties: { role: { type: "string" } } },
+  ];
+  const positions: Record<string, (m: any, o: any) => z.core.JSONSchema.JSONSchema> = {
+    "allOf first": (m, o) => ({ allOf: [m, o] }),
+    "allOf second": (m, o) => ({ allOf: [o, m] }),
+    "allOf of three": (m, o) => ({ allOf: [o, m, o] }),
+    "nested allOf": (m, o) => ({ allOf: [{ allOf: [m, o] }, o] }),
+    $ref: (m, o) => ({ $defs: { M: m }, allOf: [{ $ref: "#/$defs/M" }, o] }),
+    "beside allOf": (m, o) => ({ ...m, allOf: [o] }),
+    "beside anyOf": (m, o) => ({ ...m, anyOf: [o, { type: "string" }] }),
+    "beside oneOf": (m, o) => ({ ...m, oneOf: [o, { type: "string" }] }),
+  };
+  for (const [member, m] of Object.entries(members)) {
+    expect([member, fromJSONSchema(m).safeParse({ a: 1, role: "admin" }).success]).toEqual([member, false]);
+    for (const [position, compose] of Object.entries(positions)) {
+      for (const o of siblings) {
+        const schema = fromJSONSchema(compose(m, o));
+        const label = `${member}, ${position}, beside ${JSON.stringify(o)}`;
+        expect([label, schema.safeParse({ a: 1, role: "admin" }).success]).toEqual([label, false]);
+        expect([label, schema.safeParse({ a: 1 }).success]).toEqual([label, true]);
+      }
+    }
+  }
+});
+
+test("an imported allOf keeps its closed members through toJSONSchema", () => {
+  const closed = { type: "object", properties: { a: { type: "number" } }, additionalProperties: false } as const;
+  const json = z.toJSONSchema(fromJSONSchema({ allOf: [closed, { type: "object" }] }));
+  expect(json.allOf).toMatchObject([{ additionalProperties: false }, { type: "object" }]);
+  expect(fromJSONSchema(json).safeParse({ a: 1, role: "admin" }).success).toBe(false);
+});
+
+test("exporting many intersections does not scan a list per intersection", () => {
+  const shape: Record<string, z.ZodType> = {};
+  for (let i = 0; i < 300; i++) shape[`k${i}`] = z.string().and(z.string()).and(z.string());
+  let walked = 0;
+  const { includes } = Array.prototype;
+  Array.prototype.includes = function (this: unknown[], ...args: [unknown, number?]) {
+    walked += this.length;
+    return includes.apply(this, args);
+  };
+  try {
+    z.toJSONSchema(z.object(shape));
+  } finally {
+    Array.prototype.includes = includes;
+  }
+  expect(walked).toBeLessThan(10_000);
+});
+
 test("allOf with empty array", () => {
   // Empty allOf without explicit type returns any
   const schema1 = fromJSONSchema({

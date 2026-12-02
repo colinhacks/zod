@@ -300,6 +300,11 @@ function containsRef(value: unknown): boolean {
   });
 }
 
+// every JSON Schema conjunction goes through here: each member must accept on its own, so no key one member rejects is reconciled by another
+function allOf(left: ZodType, right: ZodType): ZodType {
+  return new z.ZodIntersection({ type: "intersection", left: left as any, right: right as any, independent: true });
+}
+
 function plural(n: number): string {
   return n === 1 ? "element" : "elements";
 }
@@ -667,9 +672,9 @@ function convertBaseSchema(schema: JSONSchema.JSONSchema, ctx: ConversionContext
           zodSchema = schemasToIntersect[0]!;
         } else {
           // Chain intersections: (A & B) & C & D ...
-          let result = z.intersection(schemasToIntersect[0]!, schemasToIntersect[1]!);
+          let result = allOf(schemasToIntersect[0]!, schemasToIntersect[1]!);
           for (let i = 2; i < schemasToIntersect.length; i++) {
-            result = z.intersection(result, schemasToIntersect[i]!);
+            result = allOf(result, schemasToIntersect[i]!);
           }
           zodSchema = result;
         }
@@ -821,14 +826,14 @@ function convertSchema(schema: JSONSchema.JSONSchema | boolean, ctx: ConversionC
   if (schema.anyOf && Array.isArray(schema.anyOf)) {
     const options = schema.anyOf.map((s) => convertSchema(s, ctx));
     const anyOfUnion = z.union(options as [ZodType, ZodType, ...ZodType[]]);
-    baseSchema = hasExplicitType ? z.intersection(baseSchema, anyOfUnion) : anyOfUnion;
+    baseSchema = hasExplicitType ? allOf(baseSchema, anyOfUnion) : anyOfUnion;
   }
 
   // Handle oneOf - exclusive union (exactly one must match)
   if (schema.oneOf && Array.isArray(schema.oneOf)) {
     const options = schema.oneOf.map((s) => convertSchema(s, ctx));
     const oneOfUnion = z.xor(options as [ZodType, ZodType, ...ZodType[]]);
-    baseSchema = hasExplicitType ? z.intersection(baseSchema, oneOfUnion) : oneOfUnion;
+    baseSchema = hasExplicitType ? allOf(baseSchema, oneOfUnion) : oneOfUnion;
   }
 
   // Handle allOf - wrap base schema with intersection
@@ -839,7 +844,7 @@ function convertSchema(schema: JSONSchema.JSONSchema | boolean, ctx: ConversionC
       let result = hasExplicitType ? baseSchema : convertSchema(schema.allOf[0]!, ctx);
       const startIdx = hasExplicitType ? 0 : 1;
       for (let i = startIdx; i < schema.allOf.length; i++) {
-        result = z.intersection(result, convertSchema(schema.allOf[i]!, ctx));
+        result = allOf(result, convertSchema(schema.allOf[i]!, ctx));
       }
       baseSchema = result;
     }
