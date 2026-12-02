@@ -144,6 +144,8 @@ export interface ToJSONSchemaContext {
   reused: "ref" | "inline";
   /** The `allOf` array of each intersection encountered during traversal, innermost first. `finalize` folds every emitted object holding one; see `foldIntersection`. */
   intersections: JSONSchema.BaseSchema[][];
+  /** The `allOf` arrays of intersections that keep every operand's key rejections. */
+  independent: WeakSet<JSONSchema.BaseSchema[]>;
   /** Rewrites a processor deferred to `finalize`, where the flatten has resolved every ref and the union branches are in place. */
   deferred: (() => void)[];
   external?:
@@ -184,6 +186,7 @@ export function initializeContext(params: JSONSchemaGeneratorParams): ToJSONSche
     cycles: params?.cycles ?? "ref",
     reused: params?.reused ?? "inline",
     intersections: [],
+    independent: new WeakSet(),
     deferred: [],
     external: params?.external ?? undefined,
   };

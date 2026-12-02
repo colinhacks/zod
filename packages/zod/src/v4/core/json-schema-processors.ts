@@ -507,14 +507,17 @@ export const intersectionProcessor: Processor<schemas.$ZodIntersection> = (schem
     path: [...params.path, "allOf", 1],
   });
 
-  const isSimpleIntersection = (val: any) => "allOf" in val && Object.keys(val).length === 1;
+  // an operand flattens only into an intersection that reads key rejections the same way
+  const isSimpleIntersection = (val: any) =>
+    "allOf" in val && Object.keys(val).length === 1 && ctx.independent.has(val.allOf) === !!def.independent;
   const allOf = [
     ...(isSimpleIntersection(a) ? (a.allOf as any[]) : [a]),
     ...(isSimpleIntersection(b) ? (b.allOf as any[]) : [b]),
   ];
   json.allOf = allOf;
   // Recorded innermost first, so a nested intersection has already folded by the time this one is considered. The array is the handle rather than the schema, because a wrapper that inherits this schema shares the same array; `finalize` folds every object holding it. See `foldIntersection`.
-  ctx.intersections.push(allOf);
+  if (def.independent) ctx.independent.add(allOf);
+  else ctx.intersections.push(allOf);
 };
 
 export const tupleProcessor: Processor<schemas.$ZodTuple> = (schema, ctx, _json, params) => {
