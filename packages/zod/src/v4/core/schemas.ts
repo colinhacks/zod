@@ -243,11 +243,12 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru
 
         let asyncResult!: Promise<unknown> | undefined;
         for (const ch of checks) {
-          if (ch._zod.def.when ? util.explicitlyAborted(payload) : isAborted) {
+          const when = ch._zod.def.when;
+          if (when ? util.explicitlyAborted(payload) : isAborted) {
             payload.stopped = true;
             continue;
           }
-          if (ch._zod.def.when && !ch._zod.def.when(payload)) continue;
+          if (when && !ch._zod.def.when!(payload)) continue;
           const currLen = payload.issues.length;
           const _ = ch._zod.check(payload as any) as any as ParsePayload;
 
