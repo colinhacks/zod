@@ -3007,7 +3007,6 @@ function handleIntersectionResults(
   // a side that stopped early never ran past its key check, so with nothing else to report every key rejection stands
   const stopped = left.aborted || left.stopped || right.aborted || right.stopped;
   const keep = stopped && result.issues.length === n;
-  if (stopped) result.stopped = true;
 
   // Report only keys rejected by BOTH sides
   const aggregated: string[] = [];
@@ -3019,11 +3018,16 @@ function handleIntersectionResults(
   }
   if (aggregated.length) result.issues.push({ ...unrecIssue!, keys: aggregated });
   for (const iss of rejected) result.issues.push(iss);
+  // already failing, and an unfinished value has nothing to merge
+  if (stopped) {
+    result.stopped = true;
+    return result;
+  }
 
   const merged = mergeValues(left.value, right.value);
 
   if (!merged.valid) {
-    if (stopped || util.aborted(result)) return result;
+    if (util.aborted(result)) return result;
     throw new Error(`Unmergable intersection. Error path: ` + `${JSON.stringify(merged.mergeErrorPath)}`);
   }
 
