@@ -49,6 +49,8 @@ export interface ParsePayload<T = unknown> {
   /** @internal Set when the value came from a repeat visit to a node still being
    * parsed. Its checks run on the node itself, against the finished value. */
   memo?: boolean | undefined;
+  /** @internal Set when an issue stopped part of the parse, so the value is unfinished. */
+  stopped?: boolean | undefined;
 }
 
 export type CheckFn<T> = (input: ParsePayload<T>) => util.MaybeAsync<void>;
@@ -246,6 +248,7 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru
             const shouldRun = ch._zod.def.when(payload);
             if (!shouldRun) continue;
           } else if (isAborted) {
+            payload.stopped = true;
             continue;
           }
           const currLen = payload.issues.length;
@@ -2537,6 +2540,8 @@ function pushUnionIssues(
   const own = matched ? lists.map((list) => list.filter((iss) => !matched!.has(iss))) : lists;
   if (own.every((list) => list.length))
     final.issues.push({ code: "invalid_union", input: final.value, inst, errors: own });
+  // the shared issues alone fail it, and no option's value was adopted
+  else final.stopped = true;
   final.issues.push(...shared);
   return final;
 }
@@ -2990,6 +2995,7 @@ function handleIntersectionResults(
     return true;
   };
 
+  const n = result.issues.length;
   for (const iss of left.issues) {
     if (!collect(iss, "l")) result.issues.push(iss);
   }
@@ -2998,16 +3004,25 @@ function handleIntersectionResults(
     if (!collect(iss, "r")) result.issues.push(iss);
   }
 
+  // a side that stopped early never ran past its key check, so with nothing else to report every key rejection stands
+  const stopped = left.aborted || left.stopped || right.aborted || right.stopped;
+  const keep = stopped && result.issues.length === n;
+
   // Report only keys rejected by BOTH sides
   const aggregated: string[] = [];
   const rejected: errors.$ZodRawIssue[] = [];
   for (const [k, f] of unrecKeys) {
-    if (!f.l || !f.r) continue;
+    if (!keep && (!f.l || !f.r)) continue;
     if (f.u) aggregated.push(k);
     else if (keyIssues.has(k)) rejected.push(keyIssues.get(k)!);
   }
   if (aggregated.length) result.issues.push({ ...unrecIssue!, keys: aggregated });
   for (const iss of rejected) result.issues.push(iss);
+  // already failing, and an unfinished value has nothing to merge
+  if (stopped) {
+    result.stopped = true;
+    return result;
+  }
 
   const merged = mergeValues(left.value, right.value);
 
@@ -4533,7 +4548,7 @@ export const $ZodPipe: core.$constructor<$ZodPipe> = /*@__PURE__*/ core.$constru
 
 function handlePipeResult(left: ParsePayload, next: $ZodType, ctx: ParseContextInternal) {
   // Any issue stops the pipe, so a failing refinement never feeds its transform. An unrecognized key is the exception: it describes the input's extra properties, not the value being piped, and an enclosing intersection may yet reconcile it.
-  if (left.issues.some((iss) => iss.code !== "unrecognized_keys")) {
+  if (left.stopped || left.issues.some((iss) => iss.code !== "unrecognized_keys")) {
     // prevent further checks
     left.aborted = true;
     return left;
