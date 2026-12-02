@@ -49,6 +49,8 @@ export interface ParsePayload<T = unknown> {
   /** @internal Set when the value came from a repeat visit to a node still being
    * parsed. Its checks run on the node itself, against the finished value. */
   memo?: boolean | undefined;
+  /** @internal Set when an issue stopped part of the parse, so the value is unfinished. */
+  stopped?: boolean | undefined;
 }
 
 export type CheckFn<T> = (input: ParsePayload<T>) => util.MaybeAsync<void>;
@@ -241,13 +243,11 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru
 
         let asyncResult!: Promise<unknown> | undefined;
         for (const ch of checks) {
-          if (ch._zod.def.when) {
-            if (util.explicitlyAborted(payload)) continue;
-            const shouldRun = ch._zod.def.when(payload);
-            if (!shouldRun) continue;
-          } else if (isAborted) {
+          if (ch._zod.def.when ? util.explicitlyAborted(payload) : isAborted) {
+            payload.stopped = true;
             continue;
           }
+          if (ch._zod.def.when && !ch._zod.def.when(payload)) continue;
           const currLen = payload.issues.length;
           const _ = ch._zod.check(payload as any) as any as ParsePayload;
 
@@ -2538,6 +2538,8 @@ function pushUnionIssues(
   if (own.every((list) => list.length))
     final.issues.push({ code: "invalid_union", input: final.value, inst, errors: own });
   final.issues.push(...shared);
+  // no option's value was adopted
+  final.stopped = true;
   return final;
 }
 
@@ -2982,6 +2984,7 @@ function handleIntersectionResults(result: ParsePayload, left: ParsePayload, rig
     return true;
   };
 
+  const n = result.issues.length;
   for (const iss of left.issues) {
     if (!collect(iss, "l")) result.issues.push(iss);
   }
@@ -2990,11 +2993,16 @@ function handleIntersectionResults(result: ParsePayload, left: ParsePayload, rig
     if (!collect(iss, "r")) result.issues.push(iss);
   }
 
+  // a side that stopped early never ran past its key check, so with nothing else to report every key rejection stands
+  const stopped = left.aborted || left.stopped || right.aborted || right.stopped;
+  const keep = stopped && result.issues.length === n;
+  if (stopped) result.stopped = true;
+
   // Report only keys rejected by BOTH sides
   const aggregated: string[] = [];
   const rejected: errors.$ZodRawIssue[] = [];
   for (const [k, f] of unrecKeys) {
-    if (!f.l || !f.r) continue;
+    if (!keep && (!f.l || !f.r)) continue;
     if (f.u) aggregated.push(k);
     else if (keyIssues.has(k)) rejected.push(keyIssues.get(k)!);
   }
@@ -3004,7 +3012,7 @@ function handleIntersectionResults(result: ParsePayload, left: ParsePayload, rig
   const merged = mergeValues(left.value, right.value);
 
   if (!merged.valid) {
-    if (util.aborted(result)) return result;
+    if (stopped || util.aborted(result)) return result;
     throw new Error(`Unmergable intersection. Error path: ` + `${JSON.stringify(merged.mergeErrorPath)}`);
   }
 
@@ -4525,7 +4533,7 @@ export const $ZodPipe: core.$constructor<$ZodPipe> = /*@__PURE__*/ core.$constru
 
 function handlePipeResult(left: ParsePayload, next: $ZodType, ctx: ParseContextInternal) {
   // Any issue stops the pipe, so a failing refinement never feeds its transform. An unrecognized key is the exception: it describes the input's extra properties, not the value being piped, and an enclosing intersection may yet reconcile it.
-  if (left.issues.some((iss) => iss.code !== "unrecognized_keys")) {
+  if (left.stopped || left.issues.some((iss) => iss.code !== "unrecognized_keys")) {
     // prevent further checks
     left.aborted = true;
     return left;
