@@ -342,7 +342,7 @@ const memo: $ZodMemoizer = {
     let lastBuckets: State["buckets"] | undefined;
     let lastBucket: WeakMap<object, Entry> | undefined;
 
-    // Wraps `parse` in a deferred so it sees the container's final parse. Core's own deferred copies `parse` into `run` when there are no checks, and it ran first, so `run` is patched to match; with checks, `run` reads `parse` dynamically.
+    // Wraps `parse` in a deferred so it sees the container's final parse. The constructor copies `parse` into `run` before any deferred runs when there are no checks, so `run` is patched to match; with checks, `run` reads `parse` dynamically.
     inst._zod.deferred ??= [];
     inst._zod.deferred.push(() => {
       const base = inst._zod.parse;

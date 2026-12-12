@@ -225,13 +225,8 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru
       }
     }
 
-    if (checks.length === 0) {
-      // deferred initializer inst._zod.parse is not yet defined
-      inst._zod.deferred ??= [];
-      inst._zod.deferred?.push(() => {
-        inst._zod.run = inst._zod.parse;
-      });
-    } else {
+    // without checks, the constructor points `run` at the final `parse` once every initializer has run
+    if (checks.length) {
       const runChecks = (
         payload: ParsePayload,
         checks: checks.$ZodCheck<never>[],

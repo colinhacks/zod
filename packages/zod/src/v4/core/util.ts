@@ -473,8 +473,24 @@ function mirrorProps(target: object, source: Record<PropertyKey, any>): void {
   }
 }
 
+// a spread copies an enumerable, writable, configurable data property exactly, and nothing else
+function spreadable(obj: object): boolean {
+  for (const key of Reflect.ownKeys(obj)) {
+    const desc = Object.getOwnPropertyDescriptor(obj, key)!;
+    if (!desc.writable || !desc.enumerable || !desc.configurable) return false;
+  }
+  return true;
+}
+
 export function mergeDefs(...defs: Record<string, any>[]): any {
-  const mergedDescriptors: Record<string, PropertyDescriptor> = {};
+  if (defs.every(spreadable)) {
+    let merged = {};
+    for (const def of defs) merged = { ...merged, ...def };
+    return merged;
+  }
+
+  // null prototype, so an own `__proto__` key is copied like any other rather than swallowed by the inherited setter
+  const mergedDescriptors: Record<string, PropertyDescriptor> = Object.create(null);
 
   for (const def of defs) {
     const descriptors = Object.getOwnPropertyDescriptors(def);
