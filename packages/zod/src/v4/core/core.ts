@@ -110,21 +110,26 @@ export /*@__NO_SIDE_EFFECTS__*/ function $constructor<T extends ZodTrait, D = T[
     }
   }
 
-  // doesn't work if Parent has a constructor with arguments
-  const Parent = params?.Parent ?? Object;
-  class Definition extends Parent {}
-  Object.defineProperty(Definition, "name", { value: name });
+  // only an error class instantiates it; doesn't work if Parent has a constructor with arguments
+  let Definition: new () => any;
+  if (params?.Parent) {
+    Definition = class extends params.Parent {};
+    Object.defineProperty(Definition, "name", { value: name });
+  }
 
   function _(this: any, def: D) {
     const inst = params?.Parent ? newError(Definition) : this;
     init(inst, def);
-    const deferred = inst._zod.deferred;
+    const zod = inst._zod;
+    // a schema without checks runs its final parse directly
+    if (zod.run === undefined && zod.parse !== undefined) zod.run = zod.parse;
+    const deferred = zod.deferred;
     if (deferred) {
       for (const fn of deferred) {
         fn();
       }
       // Released: initializers run once, and the list would otherwise be retained for the schema's lifetime.
-      inst._zod.deferred = undefined;
+      zod.deferred = undefined;
     }
 
     // Global post-processor hook. Internal: installed by `import "zod/compile"` to enable AOT compilation for every constructed schema. Runs last, once the instance is fully built, because it hands the instance to compile(). The post-processor is expected to be reentrancy-guarded by its own implementation.

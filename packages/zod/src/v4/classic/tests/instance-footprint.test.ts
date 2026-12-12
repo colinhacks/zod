@@ -105,6 +105,45 @@ test("deferred initializers are released after construction", () => {
   expect(z.object({ a: z.string() })._zod.deferred).toEqual(undefined);
 });
 
+test.skipIf(core.globalConfig.postProcessor)("a schema without checks runs its final parse directly", () => {
+  const str = z.string();
+  expect(str._zod.run).toBe(str._zod.parse);
+  expect(Object.keys(str._zod)).not.toContain("deferred");
+
+  // the memoizer's deferred wraps `parse` after `run` is set, and has to carry `run` along
+  const obj = z.object({ a: z.string() });
+  expect(obj._zod.run).toBe(obj._zod.parse);
+  expect(obj.parse({ a: "x" })).toEqual({ a: "x" });
+
+  const checked = z.string().min(1);
+  expect(checked._zod.run).not.toBe(checked._zod.parse);
+  expect(checked.safeParse("").success).toBe(false);
+});
+
+test("a merged def keeps every property's descriptor", () => {
+  const plain = core.util.mergeDefs({ type: "string", checks: [] }, { checks: [1], coerce: true });
+  expect(plain).toEqual({ type: "string", checks: [1], coerce: true });
+  expect(Object.keys(plain)).toEqual(["type", "checks", "coerce"]);
+
+  // an own `__proto__` stays an own key rather than replacing the prototype, whichever path copies it
+  const json = JSON.parse('{"__proto__": {"polluted": true}}');
+  const hiddenJson = Object.defineProperty(JSON.parse('{"__proto__": {"polluted": true}}'), "hidden", { value: 1 });
+  for (const proto of [core.util.mergeDefs(json), core.util.mergeDefs(hiddenJson)]) {
+    expect(Object.getPrototypeOf(proto)).toBe(Object.prototype);
+    expect(Object.getOwnPropertyDescriptor(proto, "__proto__")?.value).toEqual({ polluted: true });
+  }
+
+  const def: any = { type: "string" };
+  Object.defineProperty(def, "hidden", { value: 1, enumerable: false, writable: true, configurable: true });
+  Object.defineProperty(def, "fixed", { value: 2, enumerable: true, writable: false, configurable: true });
+  Object.defineProperty(def, "lazy", { get: () => 3, enumerable: true, configurable: true });
+  const merged = core.util.mergeDefs(def, { checks: [] });
+  for (const key of ["hidden", "fixed", "lazy"]) {
+    expect(Object.getOwnPropertyDescriptor(merged, key)).toEqual(Object.getOwnPropertyDescriptor(def, key));
+  }
+  expect(merged.checks).toEqual([]);
+});
+
 test("trait initializers run once per instance across repeated entry", () => {
   const calls: string[] = [];
   const Base: core.$constructor<any> = core.$constructor<any>("CountedBase", () => calls.push("base"));
