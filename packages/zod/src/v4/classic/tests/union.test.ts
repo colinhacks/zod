@@ -427,6 +427,21 @@ test("a union of strict objects inside an intersection rejects input neither opt
     expect(schema.safeParse(input).success).toBe(false);
     expect(z.object({ k: schema }).safeParse({ k: input }).success).toBe(false);
   }
+
+  // a check gated with `when` on the intersection never sees an unmerged value
+  const twice = z.union([z.object({ x: z.string() }), z.object({ x: z.string() })]);
+  const named = z
+    .intersection(twice, z.object({ name: z.string().default("ok") }))
+    .refine((a) => a.name.length > 0, { when: () => true });
+  expect(named.safeParse({ x: 1 }).error!.issues[0]!.code).toBe("invalid_union");
+
+  // a key rejection both options share stays with them, so the intersection doesn't reconcile it away
+  const record = z.record(z.string().startsWith("x"), z.number());
+  const keyed = z.intersection(z.union([record, record]), z.object({ y: z.number() })).safeParse({ y: 1 });
+  expect((keyed.error!.issues[0] as any).errors.map((o: any) => o.map((iss: any) => [iss.code, iss.path]))).toEqual([
+    [["invalid_key", ["y"]]],
+    [["invalid_key", ["y"]]],
+  ]);
 });
 
 test("a recursive union reports a failing chain in linear size", () => {

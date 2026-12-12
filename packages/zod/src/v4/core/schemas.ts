@@ -2496,6 +2496,13 @@ function sameIssue(x: any, y: any, depth = 16): boolean {
   return true;
 }
 
+// a key rejection an intersection reports only if both of its sides raise it
+function isReconciledKeyIssue(iss: { code: string; path?: PropertyKey[] | undefined; origin?: unknown }): boolean {
+  return iss.code === "unrecognized_keys"
+    ? !iss.path?.length
+    : iss.code === "invalid_key" && iss.origin === "record" && iss.path?.length === 1;
+}
+
 type IssueBucket = errors.$ZodIssue[] | Record<string, errors.$ZodIssue[]>;
 
 const pathKey = (iss: errors.$ZodIssue): string => iss.path.map(String).join("\0");
@@ -2528,9 +2535,9 @@ function pushUnionIssues(
     : lists;
   const shared: errors.$ZodRawIssue[] = [];
   let matched: Set<errors.$ZodIssue> | undefined;
-  // a shared issue is necessarily among the first option's; one about the input itself stays with the options, where an enclosing intersection can't reconcile it away
+  // a shared issue is necessarily among the first option's; one about the input itself, or a key rejection an enclosing intersection would reconcile away, stays with the options
   lists[0]?.forEach((iss, i) => {
-    if (!iss.path.length) return;
+    if (!iss.path.length || isReconciledKeyIssue(iss)) return;
     for (let o = 1; o < buckets.length; o++) if (!findIssue(buckets[o]!, iss)) return;
     matched ??= new Set();
     for (let o = 1; o < buckets.length; o++) matched.add(findIssue(buckets[o]!, iss)!);
@@ -2540,8 +2547,6 @@ function pushUnionIssues(
   });
   const own = matched ? lists.map((list) => list.filter((iss) => !matched!.has(iss))) : lists;
   final.issues.push({ code: "invalid_union", input: final.value, inst, errors: own });
-  // no option's value was adopted
-  final.stopped = true;
   for (const iss of shared) final.issues.push(iss);
   return final;
 }
@@ -2971,16 +2976,14 @@ function handleIntersectionResults(
 
   const collect = (iss: errors.$ZodRawIssue, side: "l" | "r"): boolean => {
     let keys: string[];
-    if (independent) return false;
-    if (iss.code === "unrecognized_keys" && !iss.path?.length) {
+    if (independent || !isReconciledKeyIssue(iss)) return false;
+    if (iss.code === "unrecognized_keys") {
       unrecIssue ??= iss;
       keys = iss.keys as string[];
-    } else if (iss.code === "invalid_key" && iss.origin === "record" && iss.path?.length === 1) {
-      const k = String(iss.path[0]);
+    } else {
+      const k = String(iss.path![0]);
       if (!keyIssues.has(k)) keyIssues.set(k, iss);
       keys = [k];
-    } else {
-      return false;
     }
     for (const k of keys) {
       let flags = unrecKeys.get(k);
