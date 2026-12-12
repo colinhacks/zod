@@ -145,9 +145,11 @@ function wrap(c: Ctx, inner: Gen): Gen {
       };
     case 2: {
       const dflt = inner.valid();
+      // an object default comes from a factory, whose value the runtime hands back as is rather than copying
+      const value = typeof dflt === "object" && dflt !== null ? () => dflt : dflt;
       return {
         ...inner,
-        schema: inner.schema.default(dflt as never),
+        schema: inner.schema.default(value as never),
         desc: `${inner.desc}.default`,
         valid: () => (c.rand() < 0.3 ? undefined : inner.valid()),
         island: false,
@@ -385,6 +387,14 @@ function describe(value: unknown): string {
   );
 }
 
+// a result's object nodes in walk order: the node itself when a second parse returned it too, null when rebuilt
+function references(x: unknown, y: unknown, out: unknown[] = []): unknown[] {
+  if (x === null || typeof x !== "object") return out;
+  out.push(x === y ? x : null);
+  if (x !== y) for (const k of Reflect.ownKeys(x)) references((x as any)[k], (y as any)?.[k], out);
+  return out;
+}
+
 // own-key order and undefined-valued-vs-absent keys, which toStrictEqual does not see
 function shape(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(shape);
@@ -429,6 +439,13 @@ function checkSeed(seed: number): void {
       if (a.value!.success) {
         expect(b.value!.data, `${label}: data`).toStrictEqual(a.value!.data);
         expect(shape(b.value!.data), `${label}: key order`).toEqual(shape(a.value!.data));
+        const again = [g.schema.safeParse(input), compiled.safeParse(input)];
+        if (again[0]!.success && again[1]!.success) {
+          const runtimeRefs = references(a.value!.data, again[0]!.data);
+          const compiledRefs = references(b.value!.data, again[1]!.data);
+          expect(compiledRefs.length, `${label}: references`).toBe(runtimeRefs.length);
+          compiledRefs.forEach((ref, i) => expect(ref === runtimeRefs[i], `${label}: reference ${i}`).toBe(true));
+        }
       } else {
         expect(b.value!.error!.issues, `${label}: issues`).toEqual(a.value!.error!.issues);
       }

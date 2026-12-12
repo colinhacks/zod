@@ -1600,13 +1600,7 @@ export function _default<T extends SomeType>(
   innerType: T,
   defaultValue: util.NoUndefined<core.output<T>> | (() => util.NoUndefined<core.output<T>>)
 ): ZodMiniDefault<T> {
-  return new ZodMiniDefault({
-    type: "default",
-    innerType: innerType as any as core.$ZodType,
-    get defaultValue() {
-      return typeof defaultValue === "function" ? (defaultValue as Function)() : util.shallowClone(defaultValue);
-    },
-  }) as any;
+  return new ZodMiniDefault(util.defaultDef("default", innerType, defaultValue)) as any;
 }
 
 // ZodMiniPrefault
@@ -1626,13 +1620,7 @@ export function prefault<T extends SomeType>(
   innerType: T,
   defaultValue: core.input<T> | (() => core.input<T>)
 ): ZodMiniPrefault<T> {
-  return new ZodMiniPrefault({
-    type: "prefault",
-    innerType: innerType as any as core.$ZodType,
-    get defaultValue() {
-      return typeof defaultValue === "function" ? (defaultValue as Function)() : util.shallowClone(defaultValue);
-    },
-  }) as any;
+  return new ZodMiniPrefault(util.defaultDef("prefault", innerType, defaultValue)) as any;
 }
 
 // ZodMiniNonOptional

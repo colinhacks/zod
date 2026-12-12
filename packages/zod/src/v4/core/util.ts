@@ -1352,3 +1352,13 @@ export function constantCatch<T>(value: T): () => T {
   (fn as { [CONSTANT_CATCH]?: boolean })[CONSTANT_CATCH] = true;
   return fn;
 }
+
+/** Marks the `defaultValue` getter of a primitive constant default, which returns that primitive and does nothing else. */
+export const CONSTANT_DEFAULT = "~constantDefault";
+
+/** Builds a default or prefault def whose `defaultValue` calls a factory on every read and shallow-clones a constant. */
+export function defaultDef(type: "default" | "prefault", innerType: unknown, value: unknown): any {
+  const get = typeof value === "function" ? () => value() : () => shallowClone(value);
+  if (Object(value) !== value) (get as { [CONSTANT_DEFAULT]?: boolean })[CONSTANT_DEFAULT] = true;
+  return Object.defineProperty({ type, innerType }, "defaultValue", { get, enumerable: true, configurable: true });
+}

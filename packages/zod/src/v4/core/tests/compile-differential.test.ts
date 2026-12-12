@@ -56,6 +56,23 @@ function assertIdentical(actual: unknown, expected: unknown, path: string): void
   }
 }
 
+// Reference parity, which structure cannot see: a node two runtime parses of one input both return (the input's own object, a default factory's, catch's or transform's value) must be that reference in the compiled output, and a node the runtime builds per parse must be built per parse there too.
+function assertSameSharing(r1: unknown, r2: unknown, c1: unknown, c2: unknown, path: string): void {
+  if (r1 === null || typeof r1 !== "object") return;
+  const shared = r1 === r2;
+  expect(c1 === c2, `${shared ? "shared" : "per-parse"} reference at ${path} differs when compiled`).toBe(shared);
+  if (shared) {
+    expect(c1 === r1, `compiled ${path} is not the runtime's reference`).toBe(true);
+    return;
+  }
+  const children = (v: any): [string, unknown][] =>
+    v instanceof Map || v instanceof Set
+      ? [...v].flat().map((x, i) => [`[${i}]`, x])
+      : Reflect.ownKeys(v).map((k) => [`.${String(k)}`, v[k]]);
+  const [cr1, cr2, cc1, cc2] = [r1, r2, c1, c2].map(children);
+  cr1!.forEach(([k, v], i) => assertSameSharing(v, cr2![i]?.[1], cc1![i]?.[1], cc2![i]?.[1], path + k));
+}
+
 function differential(schema: z.ZodType, inputs: unknown[], opts?: { fallbackOk?: boolean }) {
   const compiled = compile(schema);
   const fast = compileFn(schema);
@@ -91,6 +108,9 @@ function differential(schema: z.ZodType, inputs: unknown[], opts?: { fallbackOk?
         expect(fast(input) === INVALID, `fast path fell back on valid input ${describe(input)}`).toBe(false);
       }
       assertIdentical(b.data, a.data, "$");
+      const a2 = schema.safeParse(input);
+      const b2 = compiled.safeParse(input);
+      if (a2.success && b2.success) assertSameSharing(a.data, a2.data, b.data, b2.data, "$");
     } else if (!a.success && !b.success) {
       expect(b.error.issues, `issues mismatch for input ${describe(input)}`).toEqual(a.error.issues);
     }
@@ -267,6 +287,41 @@ test("default applies after transform output", () => {
       .transform((value) => (value === "missing" ? undefined : value))
       .default("fallback"),
     ["hi", "missing", undefined, 1]
+  );
+});
+
+test("default, prefault, catch and transform values keep the runtime's references", () => {
+  const shared = { n: 1 };
+  const obj = z.object({ n: z.number() });
+  differential(
+    z.object({
+      factory: obj.default(() => shared),
+      optionalFactory: obj.default(() => shared).optional(),
+      prefault: z.any().prefault(() => shared),
+      caught: obj.catch(shared),
+      transformed: z.string().transform(() => shared),
+      passed: z.unknown().optional(),
+      tuple: z.tuple([obj.default(() => shared)]),
+      union: z.union([z.number(), z.any().transform(() => shared)]),
+    }),
+    [
+      { transformed: "x", tuple: [], union: "x" },
+      { factory: { n: 2 }, caught: "bad", transformed: "x", passed: shared, tuple: [shared], union: 1 },
+    ]
+  );
+  // a constant is copied on every parse, except what shallowClone leaves alone
+  differential(
+    z.object({
+      obj: obj.default(shared),
+      arr: z.array(z.number()).default([1, 2]),
+      map: z.map(z.number(), z.number()).default(new Map([[1, 2]])),
+      set: z.set(z.number()).default(new Set([1])),
+      date: z.date().default(new Date(0)),
+      negZero: z.number().default(-0),
+      big: z.bigint().default(-1n),
+      sym: z.symbol().default(Symbol.for("d")),
+    }),
+    [{}]
   );
 });
 
