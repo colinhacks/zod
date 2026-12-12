@@ -17,3 +17,4 @@ export * from "./to-json-schema.js";
 export { toJSONSchema } from "./json-schema-processors.js";
 export { JSONSchemaGenerator } from "./json-schema-generator.js";
 export * as JSONSchema from "./json-schema.js";
+export * from "./serialize.js";

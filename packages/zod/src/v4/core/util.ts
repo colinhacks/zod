@@ -709,13 +709,16 @@ export function normalizeParams<T>(_params: T): Normalize<T> {
   const params: any = _params;
 
   if (!params) return {} as any;
-  if (typeof params === "string") return { error: () => params } as any;
+  // `serialize()` tells a constant message from an error map by its name and these unused parameters
+  if (typeof params === "string") return { error: (_a: any, _b: any, _c: any) => params } as any;
   if (params?.message !== undefined) {
     if (params?.error !== undefined) throw new Error("Cannot specify both `message` and `error` params");
     params.error = params.message;
   }
   delete params.message;
-  if (typeof params.error === "string") return { ...params, error: () => params.error } as any;
+  if (typeof params.error === "string") {
+    return { ...params, error: (_a: any, _b: any, _c: any) => params.error } as any;
+  }
   return params;
 }
 
@@ -1357,9 +1360,16 @@ export function constantCatch<T>(value: T): () => T {
 /** Marks the `defaultValue` getter of a primitive constant default, which returns that primitive and does nothing else. */
 export const CONSTANT_DEFAULT = "~constantDefault";
 
+/** Marks the predicate `z.stringFormat()` builds from a pattern with that pattern. */
+export const PATTERN_FN = "~patternFn";
+
+/** Marks the `defaultValue` getter of a factory default with the factory, so `serialize()` can name it. */
+export const DEFAULT_FN = "~defaultFn";
+
 /** Builds a default or prefault def whose `defaultValue` calls a factory on every read and shallow-clones a constant. */
 export function defaultDef(type: "default" | "prefault", innerType: unknown, value: unknown): any {
   const get = typeof value === "function" ? () => value() : () => shallowClone(value);
   if (Object(value) !== value) (get as { [CONSTANT_DEFAULT]?: boolean })[CONSTANT_DEFAULT] = true;
+  else if (typeof value === "function") (get as { [DEFAULT_FN]?: unknown })[DEFAULT_FN] = value;
   return Object.defineProperty({ type, innerType }, "defaultValue", { get, enumerable: true, configurable: true });
 }
