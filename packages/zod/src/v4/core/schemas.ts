@@ -2115,12 +2115,25 @@ function normalizeDef(def: $ZodObjectDef) {
   };
 }
 
+type NormalizedDef = ReturnType<typeof normalizeDef>;
+
+// keyed by def, so an object's interpreted parse and its compiled one share a single normalization
+const normalizedDefs = /*@__PURE__*/ new WeakMap<$ZodObjectDef, NormalizedDef>();
+function normalized(def: $ZodObjectDef): NormalizedDef {
+  let value = normalizedDefs.get(def);
+  if (!value) {
+    value = normalizeDef(def);
+    normalizedDefs.set(def, value);
+  }
+  return value;
+}
+
 function handleCatchall(
   proms: Promise<any>[],
   input: any,
   payload: ParsePayload,
   ctx: ParseContextInternal,
-  def: ReturnType<typeof normalizeDef>,
+  def: NormalizedDef,
   inst: $ZodObject,
   abortEarly: boolean
 ) {
@@ -2192,8 +2205,6 @@ export const $ZodObject: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$con
     Object.defineProperty(def, "shape", { get });
   }
 
-  const _normalized = util.cached(() => normalizeDef(def));
-
   util.defineLazyInternal(inst, "propValues", (zod) => {
     const shape = zod.def.shape;
     const propValues: util.PropValues = {};
@@ -2214,12 +2225,12 @@ export const $ZodObject: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$con
   const isObject = util.isObject;
   const catchall = def.catchall;
 
-  let value!: typeof _normalized.value;
+  let value: NormalizedDef | undefined;
   const memo = core.globalConfig.memoizer;
   memo?.attach(inst);
 
   inst._zod.parse = (payload, ctx) => {
-    value ??= _normalized.value;
+    value ??= normalized(def);
     const input = payload.value;
     if (!isObject(input)) {
       payload.issues.push({
@@ -2260,9 +2271,45 @@ export const $ZodObject: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$con
       return proms.length ? Promise.all(proms).then(() => payload) : payload;
     }
 
-    return handleCatchall(proms, input, payload, ctx, _normalized.value, inst, abortEarly === true);
+    return handleCatchall(proms, input, payload, ctx, value, inst, abortEarly === true);
   };
 });
+
+// moves a key's issues onto the object's payload under that key; true when an `abortEarly` parse stops there
+function keyIssues(
+  payload: ParsePayload,
+  result: ParsePayload,
+  key: PropertyKey,
+  ctx: ParseContextInternal | undefined,
+  out: object
+): boolean {
+  // the issues alone decide, as in the interpreted path: a pipe flags `aborted` on issues that still continue
+  let stop = false;
+  for (const iss of result.issues as { path?: PropertyKey[]; continue?: boolean }[]) {
+    if (iss.path) iss.path.unshift(key);
+    else iss.path = [key];
+    payload.issues.push(iss as errors.$ZodRawIssue);
+    if (iss.continue !== true) stop = true;
+  }
+  if (!stop || !ctx?.abortEarly) return false;
+  payload.value = out;
+  return true;
+}
+
+// reports a required key the input lacks; true when an `abortEarly` parse stops there
+function keyMissing(
+  payload: ParsePayload,
+  key: PropertyKey,
+  ctx: ParseContextInternal | undefined,
+  out: object
+): boolean {
+  payload.issues.push({ code: "invalid_type", expected: "nonoptional", input: undefined, path: [key] } as any);
+  if (ctx?.abortEarly) {
+    payload.value = out;
+    return true;
+  }
+  return false;
+}
 
 export const $ZodObjectJIT: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$constructor(
   "$ZodObjectJIT",
@@ -2271,147 +2318,83 @@ export const $ZodObjectJIT: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$
     $ZodObject.init(inst, def);
 
     const superParse = inst._zod.parse;
-    const _normalized = util.cached(() => normalizeDef(def));
-
     const memo = core.globalConfig.memoizer;
 
     const generateFastpass = (shape: any) => {
-      const normalized = _normalized.value;
-      const syms = normalized.symbolKeys;
+      const { allKeys, symbolKeys: syms } = normalized(def);
       // a symbol has no source literal, so it is read as `syms[i]` off the closed-over scope
-      const doc = new Doc(["payload", "ctx"], { shape, inst, memo, syms });
-
-      const parseStr = (k: string) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
-
-      // prefixes in place, like util.prefixIssues. newResult must land before the early return: a catchall runs after this and would otherwise write onto the caller's input
-      const prefixStr = (id: string, k: string) => `
-          let ${id}_ab = false;
-          for (let i = 0; i < ${id}.issues.length; i++) {
-            const iss = ${id}.issues[i];
-            if (iss.path) iss.path.unshift(${k});
-            else iss.path = [${k}];
-            payload.issues.push(iss);
-            if (iss.continue !== true) ${id}_ab = true;
-          }
-          if (${id}_ab && ctx && ctx.abortEarly) {
-            payload.value = newResult;
-            return payload;
-          }`;
+      const doc = new Doc(["payload", "ctx"], { shape, inst, memo, syms, fail: keyIssues, missing: keyMissing });
 
       doc.write(`const input = payload.value;`);
-
-      const ids: any = Object.create(null);
-      let counter = 0;
-      for (const key of normalized.allKeys) {
-        ids[key] = `key_${counter++}`;
-      }
-
-      // A: preserve key order {
+      // newResult must land before an early return: a catchall runs after this and would otherwise write onto the caller's input
       doc.write(memo ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
-      for (const key of normalized.allKeys) {
+      for (let i = 0; i < allKeys.length; i++) {
+        const key = allKeys[i]!;
         if (key === "__proto__") continue;
-        const id = ids[key];
+        const id = `key_${i}`;
         const k = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : util.esc(key);
-        const isPresent = `${k} in input`;
-        const schema = shape[key];
-        const optin = schema?._zod?.optin;
-        const isOptionalIn = optin !== undefined;
-        const isOptionalOut = schema?._zod?.optout === "optional";
+        const optin = shape[key]._zod.optin;
+        const fail = `${id}.issues.length && fail(payload, ${id}, ${k}, ctx, newResult)`;
 
-        doc.write(`const ${id} = ${parseStr(k)};`);
-
-        if (isOptionalIn && isOptionalOut) {
-          // For optional-in/out schemas, ignore errors on absent keys — and, like the interpreted path, drop the value produced alongside them. The middle rung goes further: it permits absence without supplying anything in its place, so an absent key contributes nothing at all.
+        doc.write(`const ${id} = shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx);`);
+        if (optin === undefined) {
+          doc.write(`const ${id}_present = ${k} in input;
+if (${id}.issues.length ? fail(payload, ${id}, ${k}, ctx, newResult) : !${id}_present && missing(payload, ${k}, ctx, newResult)) return payload;
+if (${id}_present) newResult[${k}] = ${id}.value;`);
+        } else if (shape[key]._zod.optout === "optional") {
+          // like the interpreted path: an absent key that failed contributes nothing, and on the `optional` rung neither does one that passed
           const assign = optin === "optional" ? `${id}_present` : `${id}.value !== undefined || ${id}_present`;
-          doc.write(`
-        const ${id}_present = ${isPresent};
-        if (!${id}.issues.length || ${id}_present) {
-          if (${id}.issues.length) {${prefixStr(id, k)}
-          }
-
-          if (${assign}) {
-            newResult[${k}] = ${id}.value;
-          }
-        }
-
-      `);
-        } else if (!isOptionalIn) {
-          doc.write(`
-        const ${id}_present = ${isPresent};
-        if (${id}.issues.length) {${prefixStr(id, k)}
-        }
-        if (!${id}_present && !${id}.issues.length) {
-          payload.issues.push({
-            code: "invalid_type",
-            expected: "nonoptional",
-            input: undefined,
-            path: [${k}]
-          });
-          if (ctx && ctx.abortEarly) {
-            payload.value = newResult;
-            return payload;
-          }
-        }
-
-        if (${id}_present) {
-          newResult[${k}] = ${id}.value;
-        }
-
-      `);
+          doc.write(`const ${id}_present = ${k} in input;
+if (!${id}.issues.length || ${id}_present) {
+  if (${fail}) return payload;
+  if (${assign}) newResult[${k}] = ${id}.value;
+}`);
         } else {
-          doc.write(`
-        if (${id}.issues.length) {${prefixStr(id, k)}
-        }
-      `);
-          if (optin === "defaulted") {
-            doc.write(`newResult[${k}] = ${id}.value;`);
-          } else {
-            doc.write(`
-        if (${id}.value !== undefined || ${isPresent}) {
-          newResult[${k}] = ${id}.value;
-        }
-      `);
-          }
+          doc.write(`if (${fail}) return payload;`);
+          doc.write(
+            optin === "defaulted"
+              ? `newResult[${k}] = ${id}.value;`
+              : `if (${id}.value !== undefined || ${k} in input) newResult[${k}] = ${id}.value;`
+          );
         }
       }
 
       doc.write(`payload.value = newResult;`);
       doc.write(`return payload;`);
       // closing `shape` in is what pays: turbofan specializes the parser against that one shape object, so every `shape[k]._zod.run` folds to a known callee. as a parameter it stays a generic load and measures 13% slower even with the forwarding frame gone
-      return doc.compile() as (payload: any, ctx: any) => any;
+      return doc.compile() as (payload: ParsePayload, ctx: ParseContextInternal) => ParsePayload;
     };
 
-    let fastpass!: ReturnType<typeof generateFastpass>;
+    let fastpass: ReturnType<typeof generateFastpass> | undefined;
+    // interpreted until the third synchronous parse, so a schema parsed once or twice never pays to compile
+    let warm = core.globalConfig.jitWarmup ?? 2;
 
     const isObject = util.isObject;
     const jit = !core.globalConfig.jitless;
-    const allowsEval = util.allowsEval;
-
-    const fastEnabled = jit && allowsEval.value; // && !def.catchall;
     const catchall = def.catchall;
 
-    let value!: typeof _normalized.value;
+    let value: NormalizedDef | undefined;
 
     inst._zod.parse = (payload, ctx) => {
-      value ??= _normalized.value;
-      const input = payload.value;
-      if (!isObject(input)) {
-        payload.issues.push({
-          expected: "object",
-          code: "invalid_type",
-          input,
-          inst,
-        });
-        return payload;
-      }
+      if (jit && ctx?.async === false && ctx.jitless !== true && (fastpass || (warm-- <= 0 && util.allowsEval.value))) {
+        const input = payload.value;
+        if (!isObject(input)) {
+          payload.issues.push({
+            expected: "object",
+            code: "invalid_type",
+            input,
+            inst,
+          });
+          return payload;
+        }
 
-      if (jit && fastEnabled && ctx?.async === false && ctx.jitless !== true) {
         // always synchronous
-        if (!fastpass) fastpass = generateFastpass(def.shape);
+        fastpass ??= generateFastpass(def.shape);
         payload = fastpass(payload, ctx);
 
         if (!catchall) return payload;
-        return handleCatchall([], input, payload, ctx, value, inst, ctx?.abortEarly === true);
+        value ??= normalized(def);
+        return handleCatchall([], input, payload, ctx, value, inst, ctx.abortEarly === true);
       }
 
       return superParse(payload, ctx);

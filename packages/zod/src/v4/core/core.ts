@@ -210,6 +210,11 @@ export interface $ZodConfig {
    * @internal
    */
   postProcessor?: ((inst: any) => void) | undefined;
+  /**
+   * Internal: how many synchronous parses an object schema interprets before compiling its fast path. Read when a schema is constructed. Not part of the public API.
+   * @internal
+   */
+  jitWarmup?: number | undefined;
 }
 
 interface GlobalThisWithConfig {

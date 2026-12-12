@@ -16,7 +16,20 @@ export default defineConfig({
     },
   },
   test: {
-    projects: ["packages/*", "./vitest.compile.config.ts"],
+    projects: [
+      "packages/*",
+      "./vitest.compile.config.ts",
+      // object schemas interpret their first parses, which is all most tests do, so the classic tests run again with every object compiling on its first
+      {
+        extends: true,
+        test: {
+          name: { label: "eager-jit", color: "cyan" },
+          include: ["packages/zod/src/v4/classic/tests/**/*.test.ts"],
+          setupFiles: [resolve(__dirname, "scripts/eager-jit.ts")],
+          typecheck: { enabled: false },
+        },
+      },
+    ],
     watch: false,
     isolate: true,
     setupFiles: [resolve(__dirname, "scripts/fail-on-console.ts")],
