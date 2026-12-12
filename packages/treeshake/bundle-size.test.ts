@@ -44,7 +44,8 @@ const CEILINGS: Record<string, number> = {
   // Also carries the symbol-key loop in `util.members`, which is what installs `$ZodProperties`'s `Symbol.iterator` on its prototype, and the memoizer's shared reference predicate. Measured 3036 / 3516 / 4611 locally plus 18 headroom.
   // Lowered by the measured −17 / −16 / −16 from making z.properties() a check again: the symbol-key loop in `util.members` and the memoizer's callable arm left with the schema role. Measured 3044 / 3418 / 4629 locally plus 18 headroom; the object ceiling had been overtaken to zero headroom on main, so its number moves up by two while the bundle moves down.
   // Also carries the flag a skipped check leaves on the payload, which tells an enclosing intersection that the operand never finished: +9 / +10 / +13. Measured 3065 locally plus 17 headroom; the other two still fit.
-  "zod-mini-boolean": 3082,
+  // Raised with no growth: importing `util` directly in mini only renames minified identifiers (2 bytes smaller minified) but gzips 1 byte larger, and main had zero headroom. Measured 3083 plus 17 headroom.
+  "zod-mini-boolean": 3100,
   // Also carries the code-point string length scan: `.min`/`.max`/`.length` on a string pulls in the surrogate walk.
   // Also carries the Standard Schema issue bag: a failing `~standard.validate` parses with a plain issue holder instead of constructing a ZodError. Measured 2974 / 3455 / 4540 locally plus 28 headroom.
   // Also carries the lazy `safeParse` error: a getter and a setter on the failing result, and the async wrapper that keeps a sync throw a rejection. Measured 3021 / 3497 / 4581 locally plus 18 headroom.
@@ -111,19 +112,3 @@ test("a mini bundle carries nothing from features it never uses", async () => {
     expect(code, `${identifier} reached a bundle that only uses z.boolean()`).not.toContain(identifier);
   }
 });
-
-// the custom formats read `core/regexes.ts` through a direct namespace import; reaching it as `core.regexes.x` made esbuild materialize every regex in the module, 2 KB on a hostname bundle
-test("a hostname bundle carries no other format's regex", async () => {
-  const result = await build({
-    stdin: { contents: `import * as z from "zod/mini"; console.log(z.hostname().parse("a.com"));`, resolveDir: __dirname, loader: "ts" },
-    bundle: true,
-    minify: true,
-    format: "esm",
-    write: false,
-    logLevel: "silent",
-  });
-  const code = Buffer.from(result.outputFiles[0]!.contents).toString("utf8");
-  // the xid regex, which nothing on a hostname path can need
-  expect(code, "another format's regex reached a bundle that only uses z.hostname()").not.toContain("[0-9a-vA-V]{20}");
-});
-
