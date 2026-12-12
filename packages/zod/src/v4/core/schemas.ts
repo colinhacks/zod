@@ -2507,9 +2507,16 @@ type IssueBucket = errors.$ZodIssue[] | Record<string, errors.$ZodIssue[]>;
 
 const pathKey = (iss: errors.$ZodIssue): string => iss.path.map(String).join("\0");
 
-function findIssue(bucket: IssueBucket, iss: errors.$ZodIssue): errors.$ZodIssue | undefined {
+// an issue not yet matched, so each occurrence pairs with one in every other option
+function findIssue(
+  bucket: IssueBucket,
+  iss: errors.$ZodIssue,
+  matched: Set<errors.$ZodIssue> | undefined
+): errors.$ZodIssue | undefined {
   const list = Array.isArray(bucket) ? bucket : bucket[pathKey(iss)];
-  if (list) for (const other of list) if (other.message === iss.message && sameIssue(other, iss)) return other;
+  if (list)
+    for (const other of list)
+      if (other.message === iss.message && !matched?.has(other) && sameIssue(other, iss)) return other;
   return undefined;
 }
 
@@ -2533,21 +2540,30 @@ function pushUnionIssues(
         return map;
       })
     : lists;
-  const shared: errors.$ZodRawIssue[] = [];
+  const shared: errors.$ZodIssue[] = [];
   let matched: Set<errors.$ZodIssue> | undefined;
   // a shared issue is necessarily among the first option's; one about the input itself, or a key rejection an enclosing intersection would reconcile away, stays with the options
-  lists[0]?.forEach((iss, i) => {
-    if (!iss.path.length || isReconciledKeyIssue(iss)) return;
-    for (let o = 1; o < buckets.length; o++) if (!findIssue(buckets[o]!, iss)) return;
+  for (const iss of lists[0] ?? []) {
+    if (!iss.path.length || isReconciledKeyIssue(iss)) continue;
+    let o = 1;
+    while (o < buckets.length && findIssue(buckets[o]!, iss, matched)) o++;
+    if (o < buckets.length) continue;
     matched ??= new Set();
-    for (let o = 1; o < buckets.length; o++) matched.add(findIssue(buckets[o]!, iss)!);
+    for (o = 1; o < buckets.length; o++) matched.add(findIssue(buckets[o]!, iss, matched)!);
     matched.add(iss);
-    // already finalized, so an error map runs once per issue; the abort flag still has to reach the parent
-    shared.push({ ...iss, continue: results[0]!.issues[i]!.continue } as errors.$ZodRawIssue);
-  });
+    shared.push(iss);
+  }
   const own = matched ? lists.map((list) => list.filter((iss) => !matched!.has(iss))) : lists;
-  final.issues.push({ code: "invalid_union", input: final.value, inst, errors: own });
-  for (const iss of shared) final.issues.push(iss);
+  // finalized here, so its own error map sees every option's issues, and it alone carries the abort
+  const union = util.finalizeIssue(
+    { code: "invalid_union", input: final.value, inst, errors: lists },
+    ctx,
+    core.config()
+  );
+  (union as any).errors = own;
+  final.issues.push(util.markFinalized(union) as errors.$ZodRawIssue);
+  // already finalized, so an error map runs once per issue, and a hoisted diagnostic carries no option's abort
+  for (const iss of shared) final.issues.push(util.markFinalized(iss) as errors.$ZodRawIssue);
   return final;
 }
 

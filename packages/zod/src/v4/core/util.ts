@@ -998,11 +998,17 @@ export function ownPaths(issues: errors.$ZodRawIssue[], start: number): void {
   }
 }
 
+// marks an issue a union already finalized, so the parse's own pass leaves it alone
+export function markFinalized<T extends object>(iss: T): T {
+  return Object.defineProperty(iss, "~finalized", { value: true });
+}
+
 export function finalizeIssue(
   iss: errors.$ZodRawIssue,
   ctx: schemas.ParseContextInternal | undefined,
   config: $ZodConfig
 ): errors.$ZodIssue {
+  if ((iss as any)["~finalized"]) return iss as any;
   // A schema that raised an issue itself owns it outright, and outranks any stamp an enclosing check left in `attachSchema`. String formats and z.custom() are schema and check at once, so when they act as a check they defer to that stamp instead.
   const traits: Set<string> | undefined = (iss.inst as any)?._zod?.traits;
   if (traits?.has("$ZodType")) {

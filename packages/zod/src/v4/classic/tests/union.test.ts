@@ -409,6 +409,52 @@ test("a union whose options share every issue still fails as a union", () => {
   expect((many.error!.issues[0] as any).errors).toEqual([[], []]);
 });
 
+test("an issue hoisted beside a union is a diagnostic, finalized once", () => {
+  // an option's explicit abort doesn't ride on the hoisted copy, whatever the option order
+  const hard = z.object({ x: z.string().refine(() => false, { abort: true }) });
+  const soft = z.object({ x: z.string().refine(() => false) });
+  const runs = [
+    [soft, soft, hard],
+    [hard, soft, soft],
+  ].map((options) => {
+    let n = 0;
+    z.union(options)
+      .refine(() => ++n > 0, { when: () => true })
+      .safeParse({ x: "a" });
+    return n;
+  });
+  expect(runs).toEqual([1, 1]);
+
+  // an error map's empty message is kept, and the map sees the issue's schema
+  const seen: unknown[] = [];
+  const empty = z.object({ x: z.string({ error: () => "" }) });
+  const r = z.union([empty, empty]).safeParse({ x: 1 }, { error: (iss) => void seen.push(iss.inst) });
+  expect(z.treeifyError(r.error!).properties!.x!.errors).toEqual([""]);
+  expect(seen.every(Boolean)).toBe(true);
+
+  // the union's own map sees every option's issues, before any are hoisted
+  const b = z.object({ x: z.string() });
+  const first = z.union([b, b], { error: (iss) => (iss as any).errors[0][0].message });
+  expect(first.safeParse({ x: 1 }).error!.issues[0]!.message).toBe("Invalid input: expected string, received number");
+
+  // each issue pairs with one in every other option
+  const twice = z.object({ x: z.string().min(3).min(3) });
+  const once = z.object({ x: z.string().min(3) });
+  for (const [options, own] of [
+    [
+      [twice, once],
+      [1, 0],
+    ],
+    [
+      [once, twice],
+      [0, 1],
+    ],
+  ] as const) {
+    const issues = z.union(options).safeParse({ x: "a" }).error!.issues as any[];
+    expect([issues.length, issues[0].errors.map((o: any) => o.length)]).toEqual([2, own]);
+  }
+});
+
 test("a union of strict objects inside an intersection rejects input neither option accepts", () => {
   const options = [
     z.strictObject({ a: z.coerce.number(), x: z.string().optional() }),
