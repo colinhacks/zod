@@ -50,15 +50,9 @@ function isRef(value: unknown): value is object {
 
 // the issues from `start` on (an encode runs a node's own checks first), each by reference beside its path length since receivers only prepend, or copied while pathless; with none and `live` set, the payload's own list, which its checks fill later
 function record(issues: errors.$ZodRawIssue[], start: number, live: unknown): unknown[] {
-  let end = issues.length;
-  if (end <= start) return live ? issues : NO_ISSUES;
-  // past 100 one issue stands in, else shared nodes compound per level; an aborting one if any, so a parent still skips its checks
-  if (end - start > 100) {
-    for (let i = end; --i > start; ) if (issues[i]!.continue !== true) start = i;
-    end = start + 1;
-  }
+  if (issues.length <= start) return live ? issues : NO_ISSUES;
   const out: unknown[] = [];
-  for (let i = start; i < end; i++) {
+  for (let i = start; i < issues.length; i++) {
     const iss = issues[i]!;
     out.push(iss.path ? iss : { ...iss }, iss.path ? iss.path.length : 0);
   }

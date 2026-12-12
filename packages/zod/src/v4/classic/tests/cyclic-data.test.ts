@@ -1331,31 +1331,20 @@ test("a repeat visit reports the first visit's issues at its own path", async ()
   }
 });
 
-test("a repeat visit of a node with over 100 issues reports one, an aborting one if any", () => {
-  const Node: any = z.object({
-    tags: z.array(z.string().refine(() => false, "bad tag")),
-    id: z.number(),
-    get kids() {
-      return z.array(Node);
+test("a union option that re-visits a child reports all of its issues", () => {
+  const Base: any = z.object({
+    name: z.string().min(1),
+    get children() {
+      return z.array(Item);
     },
   });
-  const shared = { tags: Array(101).fill("t"), id: "x", kids: [] };
-  const issues = Node.safeParse({ tags: [], id: 0, kids: [shared, shared] }).error!.issues;
-  expect(issues.length).toBe(103);
-  expect(issues[102]).toMatchObject({ code: "invalid_type", path: ["kids", 1, "id"] });
-
-  // levels of nodes reached twice each grow the count by one past the limit instead of doubling it
-  let node: any = { tags: [], id: "x", kids: [] };
-  for (let i = 0; i < 30; i++)
-    node = {
-      tags: [],
-      id: i,
-      kids: [
-        { tags: [], id: i, kids: [node] },
-        { tags: [], id: i, kids: [node] },
-      ],
-    };
-  expect(Node.safeParse(node).error!.issues.length).toBe(151);
+  const Item: any = z.union([Base.extend({ kind: z.literal("folder") }), Base.extend({ kind: z.literal("file") })]);
+  const input = {
+    kind: "file",
+    name: "f",
+    children: Array.from({ length: 120 }, () => ({ kind: "file", name: "", children: [] })),
+  };
+  expect(Item.safeParse(input).error!.issues.length).toBe(120);
 });
 
 test("union options that re-run one child report its issues as the first run did", () => {
