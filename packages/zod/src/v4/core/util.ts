@@ -290,6 +290,15 @@ export function jsonStringifyReplacer(_: string, value: any): any {
   return value;
 }
 
+// any replacer drops V8 off its JSON fast path, so only retry with it when a bigint throws
+export function stringifyIssues(issues: unknown): string {
+  try {
+    return JSON.stringify(issues, null, 2);
+  } catch {
+    return JSON.stringify(issues, jsonStringifyReplacer, 2);
+  }
+}
+
 // the accessor lives on a shared prototype: an own accessor makes every box a dictionary-mode object (~360 B and a slow load per read against ~100 B and an inlined getter here)
 class Cached<T> {
   _getter: (() => T) | undefined;

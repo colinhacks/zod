@@ -239,7 +239,7 @@ export interface $ZodError<T = unknown> extends Error {
  * overwrite `message`. */
 function _getMessage(this: $ZodError): string {
   const internals = this._zod as { def: $ZodIssue[]; message?: string };
-  internals.message ??= JSON.stringify(internals.def, util.jsonStringifyReplacer, 2);
+  internals.message ??= util.stringifyIssues(internals.def);
   return internals.message;
 }
 function _setMessage(this: $ZodError, value: string): void {

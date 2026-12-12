@@ -874,6 +874,28 @@ test("error helpers survive detaching", () => {
   expect(empty.message).toContain("added");
 });
 
+test("message stringifies bigints as strings", () => {
+  const plain = z.string().safeParse(1).error!;
+  expect(plain.message).toEqual(JSON.stringify(plain.issues, null, 2));
+
+  const big = z.bigint().max(5n).safeParse(10n).error!;
+  expect(big.message).toMatchInlineSnapshot(`
+    "[
+      {
+        "origin": "bigint",
+        "code": "too_big",
+        "maximum": "5",
+        "inclusive": true,
+        "path": [],
+        "message": "Too big: expected bigint to be <=5"
+      }
+    ]"
+  `);
+
+  plain.addIssue(big.issues[0]!);
+  expect(plain.message).toContain(`"maximum": "5"`);
+});
+
 test("an error is a real Error, minus the captured frames", () => {
   const err = z.string().safeParse(123).error!;
 

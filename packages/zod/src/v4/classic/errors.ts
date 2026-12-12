@@ -59,11 +59,11 @@ const initializer = (inst: ZodError, issues: core.$ZodIssue[]) => {
   _lazyMethod(proto, "flatten", (self) => (mapper: any) => core.flattenError(self, mapper));
   _lazyMethod(proto, "addIssue", (self) => (issue: any) => {
     self.issues.push(issue);
-    self.message = JSON.stringify(self.issues, util.jsonStringifyReplacer, 2);
+    self.message = util.stringifyIssues(self.issues);
   });
   _lazyMethod(proto, "addIssues", (self) => (issues: any) => {
     self.issues.push(...issues);
-    self.message = JSON.stringify(self.issues, util.jsonStringifyReplacer, 2);
+    self.message = util.stringifyIssues(self.issues);
   });
   Object.defineProperty(proto, "isEmpty", {
     configurable: true,
