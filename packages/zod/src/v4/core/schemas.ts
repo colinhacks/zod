@@ -2912,36 +2912,13 @@ export const $ZodIntersection: core.$constructor<$ZodIntersection> = /*@__PURE__
   }
 );
 
-type MergedPairs = [Map<object, unknown[]> | undefined, ...unknown[]];
-
-// each merged pair and its output as flat triples, scanned until there are enough to move into a map keyed on the left node
-function mergedPair(seen: MergedPairs, a: object, b: object): unknown {
-  const list = seen[0] ? seen[0].get(a) : seen;
-  if (list)
-    for (let i = seen[0] ? 0 : 1; i < list.length; i += 3) if (list[i] === a && list[i + 1] === b) return list[i + 2];
-  return undefined;
-}
-
-function addMergedPair(seen: MergedPairs, a: object, b: object, merged: object): void {
-  let map = seen[0];
-  if (!map) {
-    seen.push(a, b, merged);
-    if (seen.length < 100) return;
-    seen[0] = map = new Map();
-    for (let i = 1; i < seen.length; i += 3)
-      addMergedPair(seen, seen[i] as object, seen[i + 1] as object, seen[i + 2] as object);
-    seen.length = 1;
-    return;
-  }
-  const list = map.get(a);
-  if (list) list.push(a, b, merged);
-  else map.set(a, [a, b, merged]);
-}
+// each left output node's merged output, kept as [right node, output] until a second right node meets it
+type MergedPairs = Map<object, [object, object] | Map<object, object>>;
 
 export function mergeValues(
   a: any,
   b: any,
-  // made once a shared key holds objects, so a pair reached again, around a cycle or through a shared node, reuses its output
+  // made once a shared key holds objects, so a pair reached again, around a cycle or through a repeated pair of nodes, reuses its output
   seen?: MergedPairs
 ): { valid: true; data: any } | { valid: false; mergeErrorPath: (string | number)[] } {
   if (a === b) {
@@ -2954,18 +2931,28 @@ export function mergeValues(
   if (!isObj && (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)) {
     return { valid: false, mergeErrorPath: [] };
   }
-  const prev = seen && mergedPair(seen, a, b);
+  const row = seen?.get(a);
+  const prev = row instanceof Map ? row.get(b) : row?.[0] === b ? row[1] : undefined;
   if (prev) return { valid: true, data: prev };
   const merged: any = isObj ? { ...a, ...b } : [];
-  if (seen) addMergedPair(seen, a, b, merged);
+  if (seen) {
+    if (!row) seen.set(a, [b, merged]);
+    else if (row instanceof Map) row.set(b, merged);
+    else seen.set(a, new Map([row, [b, merged]]));
+  }
   if (isObj && Object.prototype.hasOwnProperty.call(merged, "__proto__")) delete merged.__proto__;
 
-  for (const key of (isObj ? Object.keys(a) : (a as any[]).keys()) as Iterable<any>) {
+  // an array is walked by index, never through a `keys` it may carry
+  const keys = isObj ? Object.keys(a) : undefined;
+  const length = keys ? keys.length : (a as unknown[]).length;
+  for (let i = 0; i < length; i++) {
+    const key: string | number = keys ? keys[i]! : i;
     // own and enumerable is exactly membership in `Object.keys(b)`, without a scan per key
-    if (isObj && (key === "__proto__" || !Object.prototype.propertyIsEnumerable.call(b, key))) continue;
-    const x = a[key];
-    if (!seen && x !== b[key] && x !== null && typeof x === "object") seen = [undefined, a, b, merged];
-    const sharedValue = mergeValues(x, b[key], seen);
+    if (keys && (key === "__proto__" || !Object.prototype.propertyIsEnumerable.call(b, key))) continue;
+    const x = (a as any)[key];
+    const y = (b as any)[key];
+    if (!seen && x !== y && x !== null && typeof x === "object") seen = new Map([[a, [b, merged]]]);
+    const sharedValue = mergeValues(x, y, seen);
     if (!sharedValue.valid) {
       return {
         valid: false,

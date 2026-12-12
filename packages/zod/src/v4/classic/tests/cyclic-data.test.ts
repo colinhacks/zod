@@ -703,7 +703,7 @@ test("a cycle through z.intersection validates but does not mirror the graph", (
   expect(Node.safeParse(bad).success).toBe(false);
 });
 
-test("z.intersection merges each pair of cyclic or shared outputs once, keeping the graph", async () => {
+test("z.intersection merges each pair of output nodes once, so repeated pairs and cycles stay shared", async () => {
   const make = (id: z.ZodType = z.number()): any => {
     const S: any = z.object({
       id,
@@ -723,7 +723,7 @@ test("z.intersection merges each pair of cyclic or shared outputs once, keeping 
   const ring: any[] = [{ id: 0 }, { id: 1 }, { id: 2 }];
   for (let i = 0; i < 3; i++) ring[i].next = ring[(i + 1) % 3];
 
-  // a ring long enough to move the merge's pairs into a map, each node also reached as `kid`
+  // each node also reached as `kid`
   const shared: any[] = Array.from({ length: 50 }, (_, id) => ({ id }));
   for (let i = 0; i < 50; i++) shared[i].next = shared[i].kid = shared[(i + 1) % 50];
   // a node reached by 2^40 paths
@@ -740,10 +740,16 @@ test("z.intersection merges each pair of cyclic or shared outputs once, keeping 
     expect(r).toBe(first);
     let s: any = await parse(shared[0]);
     const head = s;
-    for (let i = 0; i < 50; i++, s = s.next) expect([s.id, s.kid]).toEqual([i, s.next]);
+    for (let i = 0; i < 50; i++, s = s.next) {
+      expect(s.id).toBe(i);
+      expect(s.kid).toBe(s.next);
+    }
     expect(s).toBe(head);
     let d: any = await parse(diamond);
-    for (let i = 40; i > 0; i--, d = d.next) expect([d.id, d.kid]).toEqual([i, d.next]);
+    for (let i = 40; i > 0; i--, d = d.next) {
+      expect(d.id).toBe(i);
+      expect(d.kid).toBe(d.next);
+    }
   }
 
   // a conflict found around the cycle reports the path that first reached it
@@ -752,6 +758,56 @@ test("z.intersection merges each pair of cyclic or shared outputs once, keeping 
   const conflicting = z.intersection(make(), make(z.number().transform((n) => (n === 3 ? 99 : n))));
   expect(() => conflicting.parse(ring5[0])).toThrow('["next","next","next","id"]');
   await expect(conflicting.parseAsync(ring5[0])).rejects.toThrow('["next","next","next","id"]');
+
+  // a conflict past a self-reference is still found, at the root
+  const selfFirst = (id: z.ZodType): any => {
+    const S: any = z.object({
+      get next() {
+        return S.optional();
+      },
+      id,
+    });
+    return S;
+  };
+  const late = z.intersection(selfFirst(z.number()), selfFirst(z.number().transform((n) => n + 1)));
+  expect(() => late.parse(loop)).toThrow('["id"]');
+
+  // a repeated pair of arrays merges into one array
+  const makeList = (): any => {
+    const L: any = z.object({
+      id: z.number(),
+      get next() {
+        return list;
+      },
+      get kid() {
+        return list;
+      },
+    });
+    const list = z.array(L).optional();
+    return L;
+  };
+  const arr = [{ id: 1 }];
+  const withArrays: any = z.intersection(makeList(), makeList()).parse({ id: 0, next: arr, kid: arr });
+  expect(withArrays.kid).toBe(withArrays.next);
+
+  // one left node meeting several right nodes keeps each pair apart, and a late mismatch still fails
+  const constant = { v: 1 };
+  const several = z.intersection(z.array(z.any().transform(() => constant)), z.array(z.object({ v: z.number() })));
+  const merged: any = several.parse([{ v: 1 }, { v: 1 }, { v: 1 }]);
+  expect(merged).toEqual([{ v: 1 }, { v: 1 }, { v: 1 }]);
+  expect(new Set(merged).size).toBe(3);
+  expect(() => several.parse([{ v: 1 }, { v: 1 }, { v: 2 }])).toThrow('[2,"v"]');
+
+  // an array's own `keys` doesn't decide what is merged
+  const tricked = Object.assign([1], { keys: () => [] });
+  expect(() =>
+    z
+      .intersection(
+        z.any(),
+        z.array(z.number()).transform(() => [2])
+      )
+      .parse(tricked)
+  ).toThrow("[0]");
 
   // one left node meets a different right node on each lap, so the merge must key on the pair
   const A: any = z.object({
