@@ -1237,6 +1237,21 @@ test("fallback produces ZodError identical to the original schema", () => {
   }
 });
 
+test("a compiled catch runs its inner's callbacks at most twice", () => {
+  let runs = 0;
+  // under global compilation the inner carries its own compiled wrapper
+  const inner = z.object({
+    s: z.string().refine((v) => {
+      runs++;
+      return v !== "bad";
+    }),
+  });
+  expect(compile(z.object({ c: inner.catch({ s: "caught" }) })).parse({ c: { s: "bad" } })).toEqual({
+    c: { s: "caught" },
+  });
+  expect(runs).toBe(2);
+});
+
 test("fallback preserves instanceof class name in error message", () => {
   class User {}
   const schema = z.instanceof(User);
