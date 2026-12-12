@@ -253,26 +253,24 @@ const _messageDesc: PropertyDescriptor = {
 };
 const _issuesDesc: PropertyDescriptor = { value: undefined, enumerable: false };
 
-/* Prototypes that already carry the lazy `toString`. Seeded with the
- * intrinsics so that `init` on a foreign object — it accepts any object —
- * can never install an accessor onto a prototype we do not own. */
+/* Prototypes that already carry `issues` and the lazy `toString`. Seeded
+ * with the intrinsics so that `init` on a foreign object — it accepts any
+ * object — can never install an accessor onto a prototype we do not own. */
 const _installedToString = /* @__PURE__ */ new WeakSet<object>([Object.prototype, Error.prototype]);
 
 const initializer = (inst: $ZodError, def: $ZodIssue[]): void => {
   inst.name = "$ZodError";
-  // `_zod` is already non-enumerable: $constructor's init defined it with this same descriptor
-  _issuesDesc.value = def;
-  Object.defineProperty(inst, "issues", _issuesDesc);
-  // Clear the shared slot; a retained `value` pins the last error's issues.
-  _issuesDesc.value = undefined;
-  Object.defineProperty(inst, "message", _messageDesc);
-
-  /* `toString` lives as a non-enumerable lazy getter on the shared
-   * prototype; on first access it caches a per-instance closure so
-   * detached usage still works. */
   const proto = Object.getPrototypeOf(inst);
   if (!_installedToString.has(proto)) {
     _installedToString.add(proto);
+    // a prototype getter: defineProperty on an Error instance costs ~100ns, a third of construction
+    Object.defineProperty(proto, "issues", {
+      configurable: true,
+      get(this: $ZodError) {
+        return this._zod.def;
+      },
+    });
+    // non-enumerable lazy getter; on first access it caches a per-instance closure so detached usage still works
     Object.defineProperty(proto, "toString", {
       configurable: true,
       enumerable: false,
@@ -286,6 +284,14 @@ const initializer = (inst: $ZodError, def: $ZodIssue[]): void => {
       },
     });
   }
+  // a foreign receiver whose prototype is an intrinsic keeps an own `issues`
+  if (!("issues" in inst)) {
+    _issuesDesc.value = def;
+    Object.defineProperty(inst, "issues", _issuesDesc);
+    // a retained `value` pins the last error's issues
+    _issuesDesc.value = undefined;
+  }
+  Object.defineProperty(inst, "message", _messageDesc);
 };
 
 export const $ZodError: $constructor<$ZodError> = $constructor("$ZodError", initializer);

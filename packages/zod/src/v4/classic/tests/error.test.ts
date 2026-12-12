@@ -840,7 +840,21 @@ test("message is lazy but stays own and enumerable", () => {
   expect(Object.keys({ ...err })).toEqual(["name", "message"]);
   expect(JSON.parse(JSON.stringify(err)).message).toEqual(err.message);
   expect(Object.getOwnPropertyDescriptor(err, "message")!.enumerable).toBe(true);
-  expect(Object.getOwnPropertyDescriptor(err, "issues")!.enumerable).toBe(false);
+
+  // `issues` reads through a prototype getter, so it stays read-only without an own property
+  expect(Object.getOwnPropertyNames(err).filter((k) => k !== "stack")).toEqual(["_zod", "name", "message"]);
+  expect(Object.getOwnPropertyDescriptor(Object.getPrototypeOf(err), "issues")).toMatchObject({
+    enumerable: false,
+    set: undefined,
+  });
+  expect(err.issues).toBe(err._zod.def);
+  expect(() => {
+    (err as any).issues = [];
+  }).toThrow(TypeError);
+  expect(new Function("e", "e.issues = []; return e.issues")(err)).toBe(err._zod.def);
+  for (const e of [new z.ZodError([]), new z.core.$ZodError([]), new z.core.$ZodRealError([])]) {
+    expect([Object.prototype.hasOwnProperty.call(e, "issues"), e.issues === e._zod.def]).toEqual([false, true]);
+  }
 
   // computed once, then stable against later mutation of `.issues`
   const computed = err.message;
@@ -994,7 +1008,20 @@ test("error initializer never installs onto an intrinsic prototype", () => {
   z.core.$ZodError.init({} as any, []);
   z.ZodError.init({} as any, []);
   z.core.$ZodError.init(new Error() as any, []);
+  const issues = [{ code: "custom", message: "x", path: [], input: undefined }] as any;
 
+  // a foreign receiver keeps an own read-only `issues` rather than an accessor on its prototype
+  for (const o of [{}, new Error()] as any[]) {
+    z.core.$ZodError.init(o, issues);
+    expect(Object.getOwnPropertyDescriptor(o, "issues")).toEqual({
+      value: issues,
+      writable: false,
+      enumerable: false,
+      configurable: false,
+    });
+  }
+  expect("issues" in {}).toBe(false);
+  expect("issues" in new Error()).toBe(false);
   expect(Object.getOwnPropertyDescriptor(Object.prototype, "toString")!.get).toBeUndefined();
   expect(Object.getOwnPropertyDescriptor(Error.prototype, "toString")!.get).toBeUndefined();
   expect(Object.getOwnPropertyNames(Object.prototype)).not.toContain("format");
