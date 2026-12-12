@@ -2506,7 +2506,7 @@ function findIssue(bucket: IssueBucket, iss: errors.$ZodIssue): errors.$ZodIssue
   return undefined;
 }
 
-// an issue every option reports is reported once, beside the union, so options sharing a child don't each carry its errors; if an option is left with nothing else, it is the closest match and the shared issues alone explain the failure
+// an issue every option reports about a child is reported once, beside the union, so options sharing a child don't each carry its errors
 function pushUnionIssues(
   results: ParsePayload[],
   final: ParsePayload,
@@ -2528,8 +2528,9 @@ function pushUnionIssues(
     : lists;
   const shared: errors.$ZodRawIssue[] = [];
   let matched: Set<errors.$ZodIssue> | undefined;
-  // a shared issue is necessarily among the first option's
+  // a shared issue is necessarily among the first option's; one about the input itself stays with the options, where an enclosing intersection can't reconcile it away
   lists[0]?.forEach((iss, i) => {
+    if (!iss.path.length) return;
     for (let o = 1; o < buckets.length; o++) if (!findIssue(buckets[o]!, iss)) return;
     matched ??= new Set();
     for (let o = 1; o < buckets.length; o++) matched.add(findIssue(buckets[o]!, iss)!);
@@ -2538,11 +2539,10 @@ function pushUnionIssues(
     shared.push({ ...iss, continue: results[0]!.issues[i]!.continue } as errors.$ZodRawIssue);
   });
   const own = matched ? lists.map((list) => list.filter((iss) => !matched!.has(iss))) : lists;
-  if (own.every((list) => list.length))
-    final.issues.push({ code: "invalid_union", input: final.value, inst, errors: own });
-  // the shared issues alone fail it, and no option's value was adopted
-  else final.stopped = true;
-  final.issues.push(...shared);
+  final.issues.push({ code: "invalid_union", input: final.value, inst, errors: own });
+  // no option's value was adopted
+  final.stopped = true;
+  for (const iss of shared) final.issues.push(iss);
   return final;
 }
 

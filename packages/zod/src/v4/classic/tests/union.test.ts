@@ -382,10 +382,51 @@ test("an issue every option reports is reported once, beside the union", () => {
     [["a"], undefined],
   ]);
 
-  // an option failing on nothing else is the closest match, so the shared issue alone is reported
-  expect(z.union(schema.options.slice(0, 2)).safeParse({ a: 1, t: "x" }).error!.issues).toMatchObject([
-    { code: "invalid_type", path: ["a"] },
+  // an option with nothing else left still fails inside the union
+  expect(paths(z.union(schema.options.slice(0, 2)).safeParse({ a: 1, t: "x" }))).toEqual([
+    [[], [[], [["t"]]]],
+    [["a"], undefined],
   ]);
+});
+
+test("a union whose options share every issue still fails as a union", () => {
+  const twice = z.union([z.coerce.number().min(5), z.coerce.number().min(5).int()]);
+
+  // a parent check never sees the raw input
+  const refined = z.object({ u: twice }).refine((o) => o.u.toFixed(0) !== "");
+  expect(refined.safeParse({ u: "3" }).error!.issues.map((iss) => [iss.code, iss.path])).toEqual([
+    ["invalid_union", ["u"]],
+  ]);
+
+  expect(
+    z
+      .union([z.object({ t: z.literal("a") }), z.object({ t: z.literal("b") })], { error: "Pick a shape" })
+      .safeParse(null).error!.issues[0]
+  ).toMatchObject({ code: "invalid_union", message: "Pick a shape" });
+
+  const many = z.union([z.array(z.string()), z.array(z.string()).min(0)]).safeParse(Array(125_000).fill(0));
+  expect(many.error!.issues.length).toBe(125_001);
+  expect((many.error!.issues[0] as any).errors).toEqual([[], []]);
+});
+
+test("a union of strict objects inside an intersection rejects input neither option accepts", () => {
+  const options = [
+    z.strictObject({ a: z.coerce.number(), x: z.string().optional() }),
+    z.strictObject({ a: z.coerce.number(), y: z.string().optional() }),
+  ] as const;
+  const u = z.union(options);
+  const b = z.object({ b: z.string() });
+  const input = { a: "1", b: "2" };
+  for (const schema of [
+    z.intersection(u, b),
+    z.intersection(b, u),
+    z.intersection(z.intersection(u, b), z.object({})),
+    z.intersection(z.xor(options), b),
+    z.intersection(z.union([u, z.strictObject({ a: z.string(), z: z.number() })]), b),
+  ]) {
+    expect(schema.safeParse(input).success).toBe(false);
+    expect(z.object({ k: schema }).safeParse({ k: input }).success).toBe(false);
+  }
 });
 
 test("a recursive union reports a failing chain in linear size", () => {
@@ -409,4 +450,10 @@ test("a recursive union reports a failing chain in linear size", () => {
   expect(error.issues.length).toBe(41);
   expect(error.issues[40].path.length).toBe(40);
   expect(error.message.length).toBeLessThan(100_000);
+
+  // 348 bytes of JSON
+  let small: any = { kind: "c" };
+  for (let i = 0; i < 16; i++) small = { kind: "c", child: small };
+  expect(JSON.stringify(small).length).toBe(348);
+  expect(JSON.stringify(U.safeParse(small).error.issues).length).toBeLessThan(30_000);
 });
