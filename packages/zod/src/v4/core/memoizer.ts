@@ -180,6 +180,20 @@ async function finishLater(
   return finish(state, await done, start, input, retry, ctx);
 }
 
+// an outermost visit decides once nothing it could rest on is still running, and stays sync when nothing is, so a union keeps its option order
+function end(
+  r: util.MaybeAsync<ParsePayload>,
+  state: State,
+  start: number,
+  input: unknown,
+  retry: Parse,
+  ctx: ParseContextInternal
+): util.MaybeAsync<ParsePayload> {
+  return r instanceof Promise || state.busy
+    ? finishLater(r, state, start, input, retry, ctx)
+    : finish(state, r, start, input, retry, ctx);
+}
+
 function ownChecks(
   inst: $ZodType,
   input: object,
@@ -447,6 +461,9 @@ const memo: $ZodMemoizer = {
         const bucket = lastBucket!;
 
         const hit = bucket.get(input) ?? (state.prev && failedBefore(state.prev, inst, input, ctx.skipChecks));
+        const start = payload.issues.length;
+        // a schema with checks decides in `run`, after them
+        const top = !checked && (ctx.async ? !(ctx as WithState)["~link"] : !state.depth);
         if (hit) {
           payload.value = hit.value;
           const issues = hit.issues;
@@ -454,7 +471,8 @@ const memo: $ZodMemoizer = {
             replay(issues, payload.issues);
           } else if (issues && !blockedOn((ctx as WithState)["~link"], issues)) {
             // a concurrent visit holds the entry and may discard its issues, so reuse them only once it finishes
-            return waitFor(hit, issues, (ctx as WithState)["~link"], payload);
+            const r = waitFor(hit, issues, (ctx as WithState)["~link"], payload);
+            return top ? end(r, state, start, input, wrapped, ctx) : r;
           } else {
             // still being parsed by a visit that needs this one: its own checks cover it, so skip them here
             payload.memo = true;
@@ -463,11 +481,10 @@ const memo: $ZodMemoizer = {
             // taken for valid until it finishes, which the outermost visit checks
             hit.assumed = true;
           }
-          return payload;
+          // a reuse at the top can rest on a node an earlier visit failed after taking it for valid
+          return top ? end(payload, state, start, input, wrapped, ctx) : payload;
         }
 
-        // a schema with checks decides in `run`, after them
-        const top = !checked && (ctx.async ? !(ctx as WithState)["~link"] : !state.depth);
         let link: Link | undefined;
         if (ctx.async) {
           link = { up: (ctx as WithState)["~link"], done: undefined, waiters: undefined };
@@ -477,7 +494,6 @@ const memo: $ZodMemoizer = {
 
         handoff = bucket;
         const depth = open.length;
-        const start = payload.issues.length;
         let result: util.MaybeAsync<ParsePayload>;
         state.depth++;
         try {
@@ -509,16 +525,13 @@ const memo: $ZodMemoizer = {
             link.done = done;
             entry.issues = link;
           }
-          return top ? finishLater(done, state, start, input, wrapped, ctx) : done;
+          return top ? end(done, state, start, input, wrapped, ctx) : done;
         }
         if (entry) {
           entry.issues = record(result.issues, start);
           if (entry.assumed && entry.issues.length) state.stale = true;
         }
-        if (!top) return result;
-        return ctx.async
-          ? finishLater(result, state, start, input, wrapped, ctx)
-          : finish(state, result, start, input, wrapped, ctx);
+        return top ? end(result, state, start, input, wrapped, ctx) : result;
       };
 
       inst._zod.parse = wrapped;
@@ -540,11 +553,10 @@ const memo: $ZodMemoizer = {
               state,
               r.then((r) => ownChecks(inst, input, start, r, ctx))
             );
-            return top ? finishLater(done, state, start, input, run!, ctx) : done;
+            return top ? end(done, state, start, input, run!, ctx) : done;
           }
           ownChecks(inst, input, start, r, ctx);
-          if (!top) return r;
-          return ctx.async ? finishLater(r, state, start, input, run!, ctx) : finish(state, r, start, input, run!, ctx);
+          return top ? end(r, state, start, input, run!, ctx) : r;
         };
         inst._zod.run = run;
       }

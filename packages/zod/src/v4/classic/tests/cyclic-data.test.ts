@@ -667,6 +667,39 @@ test("a chain of failures each hidden behind the last fails closed after three p
   expect(chain(4)).toEqual([["Invalid input", ""]]);
 });
 
+test("a union option that reuses an entry another option's failed node was taken for valid in parses again", async () => {
+  const A: any = z.object({
+    id: z.number(),
+    get child() {
+      return B;
+    },
+  });
+  const B: any = z.object({
+    get parent() {
+      return A;
+    },
+  });
+  const x: any = { id: "bad" };
+  x.parent = x;
+  x.child = x;
+  const U = z.union([A, B]);
+  expect(U.safeParse(x).success).toBe(false);
+  expect((await U.safeParseAsync(x)).success).toBe(false);
+});
+
+test("an async parse with nothing left running picks the union option a sync parse does", async () => {
+  const U: any = z.union([
+    z.object({
+      id: z.number(),
+      get child() {
+        return U.optional();
+      },
+    }),
+    z.unknown(),
+  ]);
+  expect(await U.parseAsync({ id: 1, extra: 2 })).toEqual({ id: 1 });
+});
+
 test("a concurrent reference reports issues and runs checks and transforms as a sync parse does", async () => {
   const build = (slow: any) => {
     const Node: any = z
