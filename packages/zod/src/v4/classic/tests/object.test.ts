@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, test } from "vitest";
+import { describe, expect, expectTypeOf, test, vi } from "vitest";
 import * as z from "zod/v4";
 import * as core from "zod/v4/core";
 
@@ -601,6 +601,44 @@ test("empty shape", () => {
 
   expect(() => a.parse([])).toThrow();
   expect(() => a.parse([], { jitless: true })).toThrow();
+});
+
+test.skipIf(core.globalConfig.postProcessor)("an object compiles its fast path once it has parsed enough times", () => {
+  const compile = vi.spyOn(core.Doc.prototype, "compile");
+  try {
+    const schema = z.object({ a: z.string() });
+    // a jitless parse neither compiles nor counts toward the warm-up
+    expect(schema.parse({ a: "x" }, { jitless: true })).toEqual({ a: "x" });
+    for (let i = 0; i < (core.globalConfig.jitWarmup ?? 2); i++) expect(schema.safeParse({ a: i }).success).toBe(false);
+    expect(compile).not.toHaveBeenCalled();
+
+    expect(schema.parse({ a: "x" })).toEqual({ a: "x" });
+    expect(schema.safeParse({ a: 1 }).error!.issues[0]!.path).toEqual(["a"]);
+    expect(compile).toHaveBeenCalledTimes(1);
+  } finally {
+    compile.mockRestore();
+  }
+});
+
+test("an abortEarly parse stops at the same key compiled or interpreted", () => {
+  // the pipe flags its result aborted, but the refinement's issue continues, so the parse goes on to `b`
+  const schema = z.object({
+    a: z
+      .string()
+      .refine(() => false)
+      .pipe(z.string()),
+    b: z.number(),
+    c: z.number(),
+  });
+  const paths = (jitless: boolean) =>
+    (
+      schema._zod.run(
+        { value: { a: "x", b: "y", c: "z" }, issues: [] },
+        { async: false, abortEarly: true, jitless }
+      ) as z.core.ParsePayload
+    ).issues.map((iss) => iss.path);
+  for (let i = 0; i < 4; i++) expect(paths(false)).toEqual([["a"], ["b"]]);
+  expect(paths(true)).toEqual([["a"], ["b"]]);
 });
 
 test("zodtype assignability", () => {
