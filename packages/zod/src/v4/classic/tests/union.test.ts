@@ -455,6 +455,57 @@ test("an issue hoisted beside a union is a diagnostic, finalized once", () => {
   }
 });
 
+test("a union's issue stays raw until the parse finalizes it", () => {
+  // its map sees the path the parent gave it
+  const pathed = z.union([z.string(), z.number()], { error: (iss) => iss.path?.join(".") });
+  expect(z.object({ a: pathed }).safeParse({ a: null }).error!.issues[0]!.message).toBe("a");
+
+  // a catch sees the raw input, and a discarded failure never reaches the map
+  expect(
+    z
+      .union([z.string(), z.number()])
+      .catch((c) => (c.issues[0]!.input === null ? "null" : "other"))
+      .parse(null)
+  ).toBe("null");
+  let calls = 0;
+  const counted = z.union([z.string(), z.number()], { error: () => void calls++ });
+  expect(z.union([counted, z.null()]).safeParse(null).success).toBe(true);
+  expect(calls).toBe(0);
+
+  // a public issue pushed back in is copied afresh
+  const issue = z.union([z.string(), z.number()]).safeParse(null, { reportInput: true }).error!.issues[0]!;
+  const again = z
+    .string()
+    .check((ctx) => void ctx.issues.push(issue as any))
+    .safeParse("other").error!.issues;
+  expect(again[0]).not.toBe(issue);
+  expect(() => structuredClone(again)).not.toThrow();
+
+  // a repeat visit replays the raw issues, so an empty message survives it, on the union and on a hoisted child
+  const repeated = (u: z.ZodType, value: unknown) => {
+    const node: any = z.object({
+      u,
+      get next() {
+        return node.optional();
+      },
+    });
+    const x = { u: value };
+    return z
+      .array(node)
+      .safeParse([x, x])
+      .error!.issues.map((iss) => [iss.path.join("."), iss.message]);
+  };
+  expect(repeated(z.union([z.string(), z.number()], { error: () => "" }), null)).toEqual([
+    ["0.u", ""],
+    ["1.u", ""],
+  ]);
+  const b = z.object({ x: z.string({ error: () => "" }) });
+  expect(repeated(z.union([b, b]), { x: 1 }).filter(([path]) => path.endsWith("x"))).toEqual([
+    ["0.u.x", ""],
+    ["1.u.x", ""],
+  ]);
+});
+
 test("a union of strict objects inside an intersection rejects input neither option accepts", () => {
   const options = [
     z.strictObject({ a: z.coerce.number(), x: z.string().optional() }),

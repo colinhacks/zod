@@ -2540,30 +2540,29 @@ function pushUnionIssues(
         return map;
       })
     : lists;
-  const shared: errors.$ZodIssue[] = [];
+  const shared: errors.$ZodRawIssue[] = [];
   let matched: Set<errors.$ZodIssue> | undefined;
   // a shared issue is necessarily among the first option's; one about the input itself, or a key rejection an enclosing intersection would reconcile away, stays with the options
-  for (const iss of lists[0] ?? []) {
-    if (!iss.path.length || isReconciledKeyIssue(iss)) continue;
+  lists[0]?.forEach((iss, i) => {
+    if (!iss.path.length || isReconciledKeyIssue(iss)) return;
     let o = 1;
     while (o < buckets.length && findIssue(buckets[o]!, iss, matched)) o++;
-    if (o < buckets.length) continue;
+    if (o < buckets.length) return;
     matched ??= new Set();
     for (o = 1; o < buckets.length; o++) matched.add(findIssue(buckets[o]!, iss, matched)!);
     matched.add(iss);
-    shared.push(iss);
-  }
-  const own = matched ? lists.map((list) => list.filter((iss) => !matched!.has(iss))) : lists;
-  // finalized here, so its own error map sees every option's issues, and it alone carries the abort
-  const union = util.finalizeIssue(
-    { code: "invalid_union", input: final.value, inst, errors: lists },
-    ctx,
-    core.config()
-  );
-  (union as any).errors = own;
-  final.issues.push(util.markFinalized(union) as errors.$ZodRawIssue);
-  // already finalized, so an error map runs once per issue, and a hoisted diagnostic carries no option's abort
-  for (const iss of shared) final.issues.push(util.markFinalized(iss) as errors.$ZodRawIssue);
+    // the raw issue with the message already resolved for it, finalized with the parse, and without the option's abort, which `invalid_union` alone carries
+    shared.push({ ...results[0]!.issues[i]!, message: iss.message, continue: undefined });
+  });
+  // the union's maps see every option's issues; its public copy shows each option's own
+  final.issues.push({
+    code: "invalid_union",
+    input: final.value,
+    inst,
+    errors: lists,
+    "~errors": matched && lists.map((list) => list.filter((iss) => !matched!.has(iss))),
+  } as errors.$ZodRawIssue);
+  for (const iss of shared) final.issues.push(iss);
   return final;
 }
 

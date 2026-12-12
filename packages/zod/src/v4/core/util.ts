@@ -998,17 +998,11 @@ export function ownPaths(issues: errors.$ZodRawIssue[], start: number): void {
   }
 }
 
-// marks an issue a union already finalized, so the parse's own pass leaves it alone
-export function markFinalized<T extends object>(iss: T): T {
-  return Object.defineProperty(iss, "~finalized", { value: true });
-}
-
 export function finalizeIssue(
   iss: errors.$ZodRawIssue,
   ctx: schemas.ParseContextInternal | undefined,
   config: $ZodConfig
 ): errors.$ZodIssue {
-  if ((iss as any)["~finalized"]) return iss as any;
   // A schema that raised an issue itself owns it outright, and outranks any stamp an enclosing check left in `attachSchema`. String formats and z.custom() are schema and check at once, so when they act as a check they defer to that stamp instead.
   const traits: Set<string> | undefined = (iss.inst as any)?._zod?.traits;
   if (traits?.has("$ZodType")) {
@@ -1030,9 +1024,12 @@ export function finalizeIssue(
   // an explicit own-key copy beats object rest with excluded keys, which v8 routes through a generic runtime call; Object.keys rather than for-in so an issue pushed with a prototype does not leak inherited keys, and an own __proto__ key is dropped rather than assigned through the setter
   const full: any = {};
   for (const k of Object.keys(iss)) {
-    if (k === "inst" || k === "schema" || k === "continue" || k === "input" || k === "__proto__") continue;
+    if (k === "inst" || k === "schema" || k === "continue" || k === "input" || k === "__proto__" || k === "~errors")
+      continue;
     full[k] = (iss as any)[k];
   }
+  // the option lists a union shows once its maps have seen them whole
+  if ((iss as any)["~errors"]) full.errors = (iss as any)["~errors"];
   full.path ??= [];
   full.message = message;
   if (ctx?.reportInput) {
