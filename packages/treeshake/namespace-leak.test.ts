@@ -62,7 +62,8 @@ describe.each(ENTRIES)("%s", (entry) => {
     // a detector that finds nothing proves nothing; each entry has public namespaces to find
     expect(spaces.size).toBeGreaterThan(0);
     expect(members.length).toBeGreaterThan(50);
-    if (namespaces(await bundle(reference(entry, members))).size === 0) return;
+    const combined = [...namespaces(await bundle(reference(entry, members))).keys()];
+    if (combined.length === 0) return;
     const leaks: string[] = [];
     await Promise.all(
       members.map(async (name) => {
@@ -70,7 +71,7 @@ describe.each(ENTRIES)("%s", (entry) => {
         if (carried.length) leaks.push(`${name} → ${carried.join(", ")}`);
       })
     );
-    expect(leaks.sort(), "these exports carry a whole module as a namespace object; import the member directly").toEqual([]);
+    expect(leaks.length ? leaks.sort() : combined, "these exports carry a whole module as a namespace object; import the member directly").toEqual([]);
   }, 60_000);
 
   test("each public namespace carries only itself and what it re-exports", async () => {

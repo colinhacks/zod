@@ -65,3 +65,8 @@ test("hash() API — types and runtime across all alg/enc combinations", async (
     expect(schemaWithEmptyParams.parse(hex)).toBe(hex);
   }
 });
+
+test("hash() rejects formats that only exist on Object.prototype", () => {
+  expect(() => hash("_" as any, { enc: "proto__" as any })).toThrow("Unrecognized hash format: __proto__");
+  expect(() => hash("__defineGetter" as any, { enc: "_" as any })).toThrow("Unrecognized hash format");
+});

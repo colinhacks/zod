@@ -376,6 +376,7 @@ test("z.hash generic format", () => {
   expect(z.hash("sha256").parse("a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3")).toBe(
     "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3"
   );
+  expect(() => z.hash("_" as any, { enc: "proto__" as any })).toThrow("Unrecognized hash format: __proto__");
 
   // --- Type-level checks (ensure the literal format string is encoded in the return type)
   expectTypeOf(z.hash("md5")).toEqualTypeOf<z.ZodMiniCustomStringFormat<"md5_hex">>();
