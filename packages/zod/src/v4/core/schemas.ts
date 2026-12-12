@@ -4877,7 +4877,7 @@ function templateSources(parts: $ZodTemplateLiteralPart[]): [string, string] {
       src = util.cleanRegex(source);
       any = catchAll.exec(src);
       // a lone trailing backslash would escape the catch-all's first character
-      if (any && loneBackslash.test(regexParts[regexParts.length - 1]!)) any = null;
+      if (any && loneBackslash.test(regexParts.join(""))) any = null;
     } else if (part === null || util.primitiveTypes.has(typeof part)) {
       src = util.escapeRegex(`${part}`);
     } else {

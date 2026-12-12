@@ -862,3 +862,13 @@ test("catch-all parts separated by literals reject a backtracking payload in lin
     expect(best).toBeLessThan(100);
   }
 }, 120_000);
+
+test("an empty part does not hide a lone trailing backslash from the catch-all rewrite", () => {
+  for (const empty of ["", z.templateLiteral([])]) {
+    const schema = z.templateLiteral([z.string().regex(/a\$/), empty, z.string(), ".", z.string()]);
+    expect(schema.safeParse("a[ xz.").success).toBe(false);
+    for (const s of ["a[ xz.", "a[ x.y", "a$.", "a.", "a\\x."]) {
+      expect([s, schema.safeParse(s).success]).toEqual([s, schema._zod.pattern.test(s)]);
+    }
+  }
+});
