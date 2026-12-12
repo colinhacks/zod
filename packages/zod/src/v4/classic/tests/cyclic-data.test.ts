@@ -520,6 +520,153 @@ test("parsing nodes again stays linear when shared nodes each skip a failing par
   expect(checks).toBeLessThan(40 * 3);
 });
 
+test("an async parse that suspends inside the cycle still parses the node again", async () => {
+  const Pre: any = z.object({
+    id: z.number(),
+    next: z.preprocess(
+      async (v) => v,
+      z.lazy(() => Pre)
+    ),
+  });
+  const Leaf: any = z.object({
+    id: z.number().refine(async () => true),
+    get next() {
+      return Leaf;
+    },
+  });
+  const Checked: any = z
+    .object({
+      id: z.any(),
+      get next() {
+        return Checked;
+      },
+    })
+    .refine(async (v) => typeof v.id === "number");
+  for (const N of [Pre, Leaf, Checked]) {
+    expect((await z.object({ a: N.catch({ id: 0 }), b: N }).safeParseAsync(pair())).success).toBe(false);
+    expect((await z.union([z.object({ a: N, b: N }), z.object({ b: N })]).safeParseAsync(pair())).success).toBe(false);
+  }
+
+  // x is itself an option's root, so its own check settles only after that option returns
+  const { a: x, b: y } = pair();
+  x.b = y;
+  expect((await z.union([Checked, z.object({ b: Checked })]).safeParseAsync(x)).success).toBe(false);
+});
+
+test("a node failing in a union option the union stopped waiting for still counts", async () => {
+  const Node: any = z.object({
+    id: z.number(),
+    get u() {
+      return z.union([z.object({ p: Node, q: Node }), z.object({ q: Node })]).optional();
+    },
+    get c() {
+      return Node.catch({ id: 0 }).optional();
+    },
+    back: z.preprocess(async (v) => v, z.lazy(() => Node).optional()),
+  });
+  // the second option of n's union passes at once, so the first, where bad fails, runs on with nothing awaiting it
+  const bad: any = { id: "nope" };
+  const ok: any = { id: 2, back: bad };
+  bad.c = ok;
+  const n: any = { id: 1 };
+  n.u = { p: bad, q: n };
+  const r = await z.union([z.object({ a: Node, b: Node }), z.object({ b: Node })]).safeParseAsync({ a: n, b: ok });
+  expect(r.success).toBe(false);
+});
+
+test("a node a union's first option took for valid gets the option it matches", () => {
+  const Kind: any = z.union([
+    z.object({
+      kind: z.literal("leaf"),
+      get parent() {
+        return Kind.optional();
+      },
+    }),
+    z.object({
+      kind: z.literal("branch"),
+      get parent() {
+        return Kind.optional();
+      },
+      get kids() {
+        return z.array(Kind);
+      },
+    }),
+  ]);
+  const root: any = { kind: "branch", kids: [] };
+  const mid: any = { kind: "branch", parent: root, kids: [] };
+  root.kids.push(mid);
+  mid.kids.push({ kind: "leaf", parent: mid });
+  // parsed from the middle, root's kids reach mid while the leaf option is still parsing it
+  const out = Kind.parse(mid);
+  expect(out.parent.kids[0]).toBe(out);
+  expect(out.kids[0].parent).toBe(out);
+});
+
+test("parsing again visits each node at most once per pass", () => {
+  let parses = 0;
+  const Caught = (): any => z.array(Node.catch({ id: 0 }));
+  const Node: any = z.object({
+    id: z.union([
+      z.literal("m").transform(() => {
+        parses++;
+        return 1;
+      }),
+      z.number(),
+    ]),
+    get c() {
+      return Caught().optional();
+    },
+    get kids() {
+      return z.array(Node).optional();
+    },
+    get back() {
+      return Caught().optional();
+    },
+  });
+  // m sits under k nested failing ancestors and reaches every one of them
+  const k = 200;
+  const ancestors: any[] = Array.from({ length: k }, () => ({ id: "nope" }));
+  const m = { id: "m", back: ancestors };
+  ancestors.forEach((a, i) => {
+    a.c = i + 1 < k ? [ancestors[i + 1]] : [];
+    a.kids = [m];
+  });
+  expect(Node.safeParse(ancestors[0]).success).toBe(false);
+  expect(parses).toBeLessThanOrEqual(4);
+});
+
+test("a chain of failures each hidden behind the last fails closed after three passes", () => {
+  const Node: any = z.object({
+    id: z.number(),
+    get x() {
+      return Node.optional();
+    },
+    get y() {
+      return Node.catch({ id: 0 }).optional();
+    },
+  });
+  // each level points back at the one before and catches the next, and is caught once more from the root, so each pass finds one more failure
+  const chain = (k: number) => {
+    const levels: any[] = Array.from({ length: k + 1 }, (_, i) => ({ id: i ? i : "nope" }));
+    const shape: Record<string, any> = {};
+    const input: Record<string, any> = {};
+    for (let i = 0; i < k; i++) {
+      levels[i].y = levels[i + 1];
+      levels[i + 1].x = levels[i];
+      shape[`a${i}`] = Node.catch({ id: 0 });
+      input[`a${i}`] = levels[i];
+    }
+    shape.b = Node;
+    input.b = levels[k];
+    return z
+      .object(shape)
+      .safeParse(input)
+      .error!.issues.map((iss) => [iss.message, iss.path.join(".")]);
+  };
+  expect(chain(3)).toEqual([["Invalid input: expected number, received string", "b.x.x.x.id"]]);
+  expect(chain(4)).toEqual([["Invalid input", ""]]);
+});
+
 test("a concurrent reference reports issues and runs checks and transforms as a sync parse does", async () => {
   const build = (slow: any) => {
     const Node: any = z
