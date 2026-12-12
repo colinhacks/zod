@@ -1030,14 +1030,28 @@ describe("safeParse builds the error on first read", () => {
     expect(CountingError.constructed).toBe(1);
   });
 
-  test("result stays plain data", () => {
+  test("result keeps its own keys and adds a non-enumerable issues", () => {
     const result = z.string().safeParse(1);
+    if (result.success) expect.unreachable();
     expect(Object.keys(result)).toEqual(["success", "error"]);
+    expect(result.issues).toEqual([expect.objectContaining({ code: "invalid_type" })]);
+    expect(Object.getOwnPropertyDescriptor(result, "issues")).toMatchObject({ enumerable: false, writable: true });
     expect(result).toEqual({ success: false, error: expect.any(z.ZodError) });
-    expect(structuredClone(result).error).toBeInstanceOf(Error);
+    expect({ ...result }.error).toBe(result.error);
+    expect(result.error.issues).toBe(result.issues);
     const replaced = new z.ZodError([]);
     (result as any).error = replaced;
     expect(result.error).toBe(replaced);
+  });
+
+  test("result keeps fast properties", () => {
+    // an accessor in a literal gave each result its own map, in dictionary mode, which in-process benchmarks miss
+    v8.setFlagsFromString("--allow-natives-syntax");
+    const hasFast = new Function("o", "return %HasFastProperties(o)") as (o: object) => boolean;
+    const result = z.object({ a: z.string() }).safeParse({ a: 1 });
+    expect(hasFast(result)).toBe(true);
+    void result.error;
+    expect(hasFast(result)).toBe(true);
   });
 
   test("reading the error releases the parsed input", async () => {
