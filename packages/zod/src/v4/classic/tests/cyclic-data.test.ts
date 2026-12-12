@@ -703,11 +703,14 @@ test("a cycle through z.intersection validates but does not mirror the graph", (
   expect(Node.safeParse(bad).success).toBe(false);
 });
 
-test("z.intersection merges two different cyclic outputs into a cycle", async () => {
-  const make = (): any => {
+test("z.intersection merges each pair of cyclic or shared outputs once, keeping the graph", async () => {
+  const make = (id: z.ZodType = z.number()): any => {
     const S: any = z.object({
-      id: z.number(),
+      id,
       get next() {
+        return S.optional();
+      },
+      get kid() {
         return S.optional();
       },
     });
@@ -720,6 +723,13 @@ test("z.intersection merges two different cyclic outputs into a cycle", async ()
   const ring: any[] = [{ id: 0 }, { id: 1 }, { id: 2 }];
   for (let i = 0; i < 3; i++) ring[i].next = ring[(i + 1) % 3];
 
+  // a ring long enough to move the merge's pairs into a map, each node also reached as `kid`
+  const shared: any[] = Array.from({ length: 50 }, (_, id) => ({ id }));
+  for (let i = 0; i < 50; i++) shared[i].next = shared[i].kid = shared[(i + 1) % 50];
+  // a node reached by 2^40 paths
+  let diamond: any = { id: 0 };
+  for (let i = 1; i <= 40; i++) diamond = { id: i, next: diamond, kid: diamond };
+
   for (const parse of [(x: unknown) => I.parse(x), (x: unknown) => I.parseAsync(x)]) {
     const l: any = await parse(loop);
     expect(l).toEqual({ id: 1, next: l });
@@ -728,7 +738,20 @@ test("z.intersection merges two different cyclic outputs into a cycle", async ()
     const first = r;
     for (let i = 0; i < 3; i++, r = r.next) expect(r.id).toBe(i);
     expect(r).toBe(first);
+    let s: any = await parse(shared[0]);
+    const head = s;
+    for (let i = 0; i < 50; i++, s = s.next) expect([s.id, s.kid]).toEqual([i, s.next]);
+    expect(s).toBe(head);
+    let d: any = await parse(diamond);
+    for (let i = 40; i > 0; i--, d = d.next) expect([d.id, d.kid]).toEqual([i, d.next]);
   }
+
+  // a conflict found around the cycle reports the path that first reached it
+  const ring5: any[] = Array.from({ length: 5 }, (_, id) => ({ id }));
+  for (let i = 0; i < 5; i++) ring5[i].next = ring5[(i + 1) % 5];
+  const conflicting = z.intersection(make(), make(z.number().transform((n) => (n === 3 ? 99 : n))));
+  expect(() => conflicting.parse(ring5[0])).toThrow('["next","next","next","id"]');
+  await expect(conflicting.parseAsync(ring5[0])).rejects.toThrow('["next","next","next","id"]');
 
   // one left node meets a different right node on each lap, so the merge must key on the pair
   const A: any = z.object({
