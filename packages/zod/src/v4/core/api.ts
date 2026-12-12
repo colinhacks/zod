@@ -1520,13 +1520,7 @@ export function _default<T extends schemas.$ZodObject>(
   innerType: T,
   defaultValue: util.NoUndefined<core.output<T>> | (() => util.NoUndefined<core.output<T>>)
 ): schemas.$ZodDefault<T> {
-  return new Class({
-    type: "default",
-    innerType,
-    get defaultValue() {
-      return typeof defaultValue === "function" ? (defaultValue as Function)() : util.shallowClone(defaultValue);
-    },
-  }) as any;
+  return new Class(util.defaultDef("default", innerType, defaultValue)) as any;
 }
 
 // ZodNonOptional

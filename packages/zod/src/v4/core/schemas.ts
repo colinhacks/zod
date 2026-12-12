@@ -563,10 +563,13 @@ export function parseURLObject(
 }
 
 const asciiTabOrNewline = /[\t\n\r]/g;
+// non-global, so `test` keeps no `lastIndex`
+const hasAsciiTabOrNewline = /[\t\n\r]/;
 
 /** The URL parser deletes every ASCII tab, LF and CR from its input before it parses, so `new URL("https://exa\nmple.com")` reports on `example.com`. Applying the same deletion to the returned value closes the half of that divergence which can move the host; the parser's other rewrite, stripping C0 controls at the edges, cannot. */
 export function stripTabAndNewline(value: string): string {
-  return value.replace(asciiTabOrNewline, "");
+  // almost no URL has one, and `test` costs a third less than a `replace` that finds nothing
+  return hasAsciiTabOrNewline.test(value) ? value.replace(asciiTabOrNewline, "") : value;
 }
 
 export function urlHostnameOk(url: URL, hostname: RegExp): boolean {

@@ -76,6 +76,8 @@ interface CompileContext {
   definite: boolean;
   /** Set once the subtree can return INVALID for input the interpreter accepts or throws on, which a construct reading INVALID as a miss must pass up instead. */
   bails: boolean;
+  /** A variable already known to hold a non-array object, so an object check on it is skipped. */
+  checkedObject?: string | undefined;
 }
 
 // Union of all check types we support in AOT compilation
@@ -372,6 +374,29 @@ function compileChild(
     ctx.bails = bails;
     return emitRuntimeIsland(doc, ctx, schema, accessor);
   }
+}
+
+// a failure that leaves the generated function, skipping JSON string literals, the only form user strings take in generated code (util.esc)
+const FAILURE = /("(?:[^"\\]|\\.)*")|return INVALID;/g;
+
+/** Wraps the lines written since `start` in a labelled block that each of their failures leaves with `out` set to `failValue`, so the caller handles the failure instead of the whole function returning. Generated code nests no function that returns INVALID, so every failure in those lines is the subtree's own. */
+function catchFailures(doc: Doc, start: number, out: string, failValue = "INVALID"): void {
+  const label = `L${out.slice(1)}`;
+  const fail = `{ ${out} = ${failValue}; break ${label}; }`;
+  let caught = false;
+  const lines = doc.content.slice(start).map(
+    (line) =>
+      `  ${line.replace(FAILURE, (_, str: string | undefined) => {
+        if (str) return str;
+        caught = true;
+        return fail;
+      })}`
+  );
+  // nothing in them can fail, so they stay as written
+  if (!caught) return;
+  doc.content.length = start;
+  doc.content.push(`${"  ".repeat(doc.indent)}${label}: {`, ...lines);
+  doc.write(`}`);
 }
 
 function emitRuntimeIsland(doc: Doc, ctx: CompileContext, schema: SomeType, accessor: string): string {
@@ -1078,7 +1103,7 @@ function generateCheck(
       typeAccessor = generateTupleCheck(doc, ctx, schema, accessor);
       break;
     case "union":
-      typeAccessor = generateUnionCheck(doc, ctx, schema, accessor);
+      typeAccessor = generateUnionCheck(doc, ctx, schema, accessor, buildsValue);
       break;
     case "intersection":
       typeAccessor = generateIntersectionCheck(doc, ctx, schema, accessor);
@@ -1142,8 +1167,8 @@ function generateStringCheck(
 }
 
 function generateNumberCheck(doc: Doc, schema: SomeType, accessor: string): string {
-  // Runtime z.number() rejects NaN and ±Infinity. Number.isFinite covers both.
-  doc.write(`if (typeof ${accessor} !== "number" || !Number.isFinite(${accessor})) return INVALID;`);
+  // Runtime z.number() rejects NaN and ±Infinity. Number.isFinite covers both, and is false for anything but a number.
+  doc.write(`if (!Number.isFinite(${accessor})) return INVALID;`);
 
   // Mini factories like z.int(), z.int32(), z.uint32(), z.float32() bake a number_format check into the schema def itself (not into def.checks). Apply the same constraint here.
   const def = schema._zod.def as unknown as { check?: string; format?: string };
@@ -1154,7 +1179,7 @@ function generateNumberCheck(doc: Doc, schema: SomeType, accessor: string): stri
 }
 
 function generateBooleanCheck(doc: Doc, accessor: string): string {
-  doc.write(`if (typeof ${accessor} !== "boolean") return INVALID;`);
+  doc.write(`if (${accessor} !== true && ${accessor} !== false) return INVALID;`);
   return accessor;
 }
 
@@ -1215,10 +1240,7 @@ function generateObjectCheck(
 ): string | null {
   const def = schema._zod.def as unknown as { shape: Record<string, SomeType>; catchall?: SomeType };
 
-  // Check that input is a non-null, non-array object
-  doc.write(
-    `if (typeof ${accessor} !== "object" || ${accessor} === null || Array.isArray(${accessor})) return INVALID;`
-  );
+  if (ctx.checkedObject !== accessor) doc.write(objectGuard(accessor));
 
   const shape = def.shape;
   const keys = Object.keys(shape);
@@ -1245,28 +1267,25 @@ function generateObjectCheck(
     const inputVar = newVar(ctx);
     doc.write(`const ${inputVar} = ${accessor}[${kx}];`);
 
-    if (propSchema._zod.optin !== undefined) {
-      // Any optin rung means the key may be omitted. The runtime runs the property anyway and ignores issues only when the key is genuinely absent, which is what makes exactOptional compositional.
+    if (propSchema._zod.optin !== undefined && propSchema._zod.optout === "optional") {
+      // The key may be omitted. The runtime runs the property anyway and ignores issues only when the key is genuinely absent, which is what makes exactOptional compositional.
       const outputVar = newVar(ctx);
-      doc.write(`let ${outputVar} = (() => {`);
-      const bails = trackBails(ctx, () =>
-        doc.indented((d) => {
-          const outputAccessor = compileChild(d, ctx, propSchema, inputVar);
-          d.write(`return ${outputAccessor};`);
-        })
-      );
-      doc.write(`})();`);
+      doc.write(`let ${outputVar};`);
+      const start = doc.content.length;
+      const bails = trackBails(ctx, () => {
+        const outputAccessor = compileChild(doc, ctx, propSchema, inputVar, buildsValue);
+        doc.write(`${outputVar} = ${outputAccessor ?? "true"};`);
+      });
 
       // the runtime ignores an absent key's issues, not a bail-out
-      if (propSchema._zod.optout === "optional" && !bails) {
+      if (!bails) {
+        catchFailures(doc, start, outputVar);
         doc.write(`if (${outputVar} === INVALID) {`);
         doc.indented((d) => {
           d.write(`if (${kx} in ${accessor}) return INVALID;`);
           d.write(`${outputVar} = undefined;`);
         });
         doc.write(`}`);
-      } else {
-        doc.write(`if (${outputVar} === INVALID) return INVALID;`);
       }
       propOutputs.set(key, outputVar);
     } else {
@@ -1365,6 +1384,11 @@ function generateObjectCheck(
   return outputVar;
 }
 
+// rejects all but a non-null, non-array object, as util.isObject does
+function objectGuard(accessor: string): string {
+  return `if (typeof ${accessor} !== "object" || ${accessor} === null || Array.isArray(${accessor})) return INVALID;`;
+}
+
 function generateOptionalCheck(
   doc: Doc,
   ctx: CompileContext,
@@ -1380,24 +1404,16 @@ function generateOptionalCheck(
   // Same question $ZodOptional asks: only the top rung of the optin ladder substitutes a value for an absent input, so only it is worth running on `undefined`. Every other rung leaves the value intact, which is the skip branch below.
   if (def.innerType._zod.optin === "defaulted") {
     const outputVar = newVar(ctx);
-    const branchVar = newVar(ctx);
     doc.write(`let ${outputVar};`);
     doc.write(`if (${accessor} === undefined) {`);
     doc.indented((d) => {
-      d.write(`const ${branchVar} = (() => {`);
-      const bails = trackBails(ctx, () =>
-        d.indented((d2) => {
-          const innerOutput = generateCheck(d2, ctx, def.innerType, accessor);
-          d2.write(`return ${innerOutput};`);
-        })
-      );
-      d.write(`})();`);
+      const start = d.content.length;
+      const bails = trackBails(ctx, () => {
+        const innerOutput = generateCheck(d, ctx, def.innerType, accessor);
+        d.write(`${outputVar} = ${innerOutput};`);
+      });
       // a bail-out is not the failure the runtime turns into undefined
-      d.write(
-        bails
-          ? `if (${branchVar} === INVALID) return INVALID; ${outputVar} = ${branchVar};`
-          : `if (${branchVar} !== INVALID) ${outputVar} = ${branchVar};`
-      );
+      if (!bails) catchFailures(d, start, outputVar, "undefined");
     });
     doc.write(`} else {`);
     doc.indented((d) => {
@@ -1664,47 +1680,55 @@ function generateWrapperCheck(doc: Doc, ctx: CompileContext, schema: SomeType, a
   return generateCheck(doc, ctx, def.innerType, accessor);
 }
 
+/** An expression yielding what one read of `def.defaultValue` yields: the getter clones a constant and calls a factory itself, so the result is used as is. */
+function defaultValueExpr(ctx: CompileContext, def: { defaultValue?: unknown }): string | undefined {
+  // an accessor on schemas built through the classic/mini factories, a plain data property on ones rebuilt programmatically (deepPartial and friends)
+  const descriptor = Object.getOwnPropertyDescriptor(def, "defaultValue");
+  if (!descriptor) return undefined;
+  if ((descriptor.get as { [util.CONSTANT_DEFAULT]?: boolean } | undefined)?.[util.CONSTANT_DEFAULT]) {
+    const literal = primitiveLiteral(def.defaultValue);
+    if (literal !== undefined) return literal;
+  }
+  return `${addConstant(ctx, () => def.defaultValue)}()`;
+}
+
+/** Source for a primitive that evaluates to that exact value, `-0` included, or undefined for one with no literal form. */
+function primitiveLiteral(value: unknown): string | undefined {
+  if (typeof value === "string") return util.esc(value);
+  if (typeof value === "number") return Object.is(value, -0) ? "-0" : `${value}`;
+  if (typeof value === "bigint") return `${value}n`;
+  if (typeof value === "boolean" || value === null || value === undefined) return `${value}`;
+  return undefined;
+}
+
 function generateDefaultCheck(doc: Doc, ctx: CompileContext, schema: SomeType, accessor: string): string {
   const def = schema._zod.def as unknown as { innerType: SomeType };
-
-  // `defaultValue` is an accessor on schemas built through the classic/mini
-  // factories and a plain data property on ones rebuilt programmatically
-  // (deepPartial and friends). Read it off the def either way — taking only
-  // `descriptor.get` silently dropped the default for the second kind, so
-  // `.default(v)` compiled to `undefined` instead of `v`.
-  const descriptor = Object.getOwnPropertyDescriptor(schema._zod.def, "defaultValue");
-  const defaultGetter = descriptor
-    ? () => (schema._zod.def as unknown as { defaultValue: unknown }).defaultValue
-    : undefined;
+  const defaultExpr = defaultValueExpr(ctx, schema._zod.def as { defaultValue?: unknown });
 
   // prefault differs from default: undefined-input is first replaced with the prefault value, then run through the inner schema.
   if (schema._zod.def.type === "prefault") {
-    if (!defaultGetter) {
+    if (defaultExpr === undefined) {
       return generateCheck(doc, ctx, def.innerType, accessor);
     }
-    const defaultFn = addConstant(ctx, defaultGetter);
     const inputVar = newVar(ctx);
-    doc.write(`let ${inputVar} = ${accessor};`);
-    doc.write(`if (${accessor} === undefined) ${inputVar} = ${defaultFn}();`);
+    doc.write(`const ${inputVar} = ${accessor} === undefined ? ${defaultExpr} : ${accessor};`);
     return generateCheck(doc, ctx, def.innerType, inputVar);
   }
 
   const outputVar = newVar(ctx);
 
   // Default allows undefined (replaces with default value), otherwise validates inner type
-  if (defaultGetter) {
-    const defaultFn = addConstant(ctx, defaultGetter);
-    const cloneFn = addConstant(ctx, util.shallowClone);
+  if (defaultExpr !== undefined) {
     doc.write(`let ${outputVar};`);
-    doc.write(`if (${accessor} === undefined) {`);
-    doc.indented((d) => {
-      // Shallow-clone the default so callers can mutate the result without affecting subsequent parses (#5855 — also covers Map/Set).
-      d.write(`${outputVar} = ${cloneFn}(${defaultFn}());`);
-    });
-    doc.write(`} else {`);
+    doc.write(`if (${accessor} === undefined) ${outputVar} = ${defaultExpr};`);
+    doc.write(`else {`);
     doc.indented((d) => {
       const innerOutput = generateCheck(d, ctx, def.innerType, accessor);
-      d.write(`${outputVar} = ${innerOutput} === undefined ? ${cloneFn}(${defaultFn}()) : ${innerOutput};`);
+      d.write(
+        mayOutputUndefined(def.innerType)
+          ? `${outputVar} = ${innerOutput} === undefined ? ${defaultExpr} : ${innerOutput};`
+          : `${outputVar} = ${innerOutput};`
+      );
     });
     doc.write(`}`);
   } else {
@@ -1777,16 +1801,15 @@ function generateTupleCheck(doc: Doc, ctx: CompileContext, schema: SomeType, acc
           const elemVar = newVar(ctx);
           const branchVar = newVar(ctx);
           d2.write(`const ${elemVar} = undefined;`);
-          d2.write(`const ${branchVar} = (() => {`);
-          const bails = trackBails(ctx, () =>
-            d2.indented((d3) => {
-              const elemOutput = compileChild(d3, ctx, itemSchema, elemVar);
-              d3.write(`return ${elemOutput};`);
-            })
-          );
-          d2.write(`})();`);
+          d2.write(`let ${branchVar};`);
+          const start = d2.content.length;
+          const bails = trackBails(ctx, () => {
+            const elemOutput = compileChild(d2, ctx, itemSchema, elemVar);
+            d2.write(`${branchVar} = ${elemOutput};`);
+          });
           // a bail-out is not the failure an absent slot truncates on
           if (bails) d2.write(`if (${branchVar} === INVALID) return INVALID;`);
+          else catchFailures(d2, start, branchVar);
           d2.write(`if (${branchVar} === INVALID || ${branchVar} === undefined) ${outputVar}.length = ${i};`);
           d2.write(`else ${outputVar}[${i}] = ${branchVar};`);
         });
@@ -1826,7 +1849,13 @@ function getTupleOptStart(items: SomeType[], key: "optin" | "optout"): number {
   return 0;
 }
 
-function generateUnionCheck(doc: Doc, ctx: CompileContext, schema: SomeType, accessor: string): string {
+function generateUnionCheck(
+  doc: Doc,
+  ctx: CompileContext,
+  schema: SomeType,
+  accessor: string,
+  needsValue: boolean
+): string | null {
   const def = schema._zod.def as unknown as {
     options: SomeType[];
     inclusive?: boolean;
@@ -1840,7 +1869,8 @@ function generateUnionCheck(doc: Doc, ctx: CompileContext, schema: SomeType, acc
       doc,
       ctx,
       def as { options: SomeType[]; discriminator: string; unionFallback?: boolean },
-      accessor
+      accessor,
+      needsValue
     );
   }
 
@@ -1855,7 +1885,7 @@ function generateUnionCheck(doc: Doc, ctx: CompileContext, schema: SomeType, acc
   }
 
   if (options.length === 1) {
-    return generateCheck(doc, ctx, options[0]!, accessor);
+    return generateCheck(doc, ctx, options[0]!, accessor, needsValue);
   }
 
   // Check if all options are bare literals - use Set optimization. A literal option carrying checks (e.g. .refine) must take the general path or the Set would accept values its checks reject.
@@ -1869,41 +1899,38 @@ function generateUnionCheck(doc: Doc, ctx: CompileContext, schema: SomeType, acc
     return accessor;
   }
 
-  // General case: try each option until one succeeds Use IIFEs that return the output or INVALID
+  // General case: try each option until one succeeds, each in a block its failure leaves with INVALID
   const outputVar = newVar(ctx);
   doc.write(`let ${outputVar};`);
 
-  for (let i = 0; i < options.length; i++) {
-    const opt = options[i]!;
-
-    if (i === 0) {
-      doc.write(`${outputVar} = (() => {`);
-    } else {
-      doc.write(`if (${outputVar} === INVALID) ${outputVar} = (() => {`);
-    }
-
-    const bails = trackBails(ctx, () =>
-      doc.indented((d) => {
-        // Generate check inside IIFE - returns INVALID on failure
-        const branchOutput = generateCheck(d, ctx, opt, accessor);
-        d.write(`return ${branchOutput};`);
-      })
-    );
-    doc.write(`})();`);
-    // a later option must not answer for one the interpreter may have accepted
-    if (bails && i < options.length - 1) doc.write(`if (${outputVar} === INVALID) return INVALID;`);
-  }
+  const last = options.length - 1;
+  options.forEach((opt, i) => {
+    const branch = (d: Doc) => {
+      const start = d.content.length;
+      const bails = trackBails(ctx, () => {
+        const branchOutput = generateCheck(d, ctx, opt, accessor, needsValue);
+        d.write(`${outputVar} = ${branchOutput ?? "true"};`);
+      });
+      // a later option must not answer for one the interpreter may have accepted, so a bail-out leaves the function, as the last option's failure does
+      if (!bails && i < last) catchFailures(d, start, outputVar);
+    };
+    if (i === 0) return branch(doc);
+    doc.write(`if (${outputVar} === INVALID) {`);
+    doc.indented(branch);
+    doc.write(`}`);
+  });
 
   doc.write(`if (${outputVar} === INVALID) return INVALID;`);
-  return outputVar;
+  return needsValue ? outputVar : null;
 }
 
 function generateDiscriminatedUnionCheck(
   doc: Doc,
   ctx: CompileContext,
   def: { options: SomeType[]; discriminator: string; unionFallback?: boolean },
-  accessor: string
-): string {
+  accessor: string,
+  needsValue: boolean
+): string | null {
   if (def.unionFallback) {
     throw new ZodCompileUnsupportedError("discriminated union with unionFallback");
   }
@@ -1914,9 +1941,13 @@ function generateDiscriminatedUnionCheck(
   }
 
   const discVar = newVar(ctx);
-  const outputVar = newVar(ctx);
-  doc.write(`const ${discVar} = ${accessor}?.[${util.esc(def.discriminator)}];`);
-  doc.write(`let ${outputVar};`);
+  const outputVar = needsValue ? newVar(ctx) : null;
+  // the runtime rejects a non-object before it reads the discriminator, which settles each option's own object check too
+  doc.write(objectGuard(accessor));
+  doc.write(`const ${discVar} = ${accessor}[${util.esc(def.discriminator)}];`);
+  if (outputVar) doc.write(`let ${outputVar};`);
+  // only a variable is sure to hold the value that was checked when an option reads it again
+  const checkedObject = /^\w+$/.test(accessor) ? accessor : undefined;
 
   let firstBranch = true;
   const claimed = new Set<util.Primitive>();
@@ -1938,8 +1969,15 @@ function generateDiscriminatedUnionCheck(
     const prefix = firstBranch ? "if" : "else if";
     doc.write(`${prefix} (${conditions.join(" || ")}) {`);
     doc.indented((d) => {
-      const branchOutput = generateCheck(d, ctx, option, accessor);
-      d.write(`${outputVar} = ${branchOutput};`);
+      const outer = ctx.checkedObject;
+      ctx.checkedObject = checkedObject;
+      try {
+        const branchOutput = generateCheck(d, ctx, option, accessor, needsValue);
+        if (outputVar) d.write(`${outputVar} = ${branchOutput};`);
+      } finally {
+        // a rolled-back subtree reuses variable names, so the fact must not outlive this option
+        ctx.checkedObject = outer;
+      }
     });
     doc.write(`}`);
     firstBranch = false;
@@ -2327,12 +2365,11 @@ function generateCatchCheck(doc: Doc, ctx: CompileContext, schema: SomeType, acc
   const outputVar = newVar(ctx);
   // runtimeCatch re-runs a rejected inner on the interpreter, so a bail-out never escapes it
   const outerBails = ctx.bails;
-  doc.write(`let ${outputVar} = (() => {`);
-  doc.indented((d) => {
-    const innerOut = compileChild(d, ctx, def.innerType, accessor);
-    d.write(`return ${innerOut};`);
-  });
-  doc.write(`})();`);
+  doc.write(`let ${outputVar};`);
+  const start = doc.content.length;
+  const innerOut = compileChild(doc, ctx, def.innerType, accessor);
+  doc.write(`${outputVar} = ${innerOut};`);
+  catchFailures(doc, start, outputVar);
   ctx.bails = outerBails;
 
   const innerConst = addConstant(ctx, def.innerType);
