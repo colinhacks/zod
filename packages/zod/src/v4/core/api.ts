@@ -1175,25 +1175,30 @@ export function _normalize(form?: "NFC" | "NFD" | "NFKC" | "NFKD" | (string & {}
   return _overwrite((input) => input.normalize(form));
 }
 
+// module-level, so every `.trim()` shares one function that `toZSF` can name
+const trimTx = (input: string): string => input.trim();
+const toLowerCaseTx = (input: string): string => input.toLowerCase();
+const toUpperCaseTx = (input: string): string => input.toUpperCase();
+
 // trim
 // @__NO_SIDE_EFFECTS__
 export function _trim(): checks.$ZodCheckOverwrite<string> {
-  return _overwrite((input) => input.trim());
+  return _overwrite(trimTx);
 }
 // toLowerCase
 // @__NO_SIDE_EFFECTS__
 export function _toLowerCase(): checks.$ZodCheckOverwrite<string> {
-  return _overwrite((input) => input.toLowerCase());
+  return _overwrite(toLowerCaseTx);
 }
 // toUpperCase
 // @__NO_SIDE_EFFECTS__
 export function _toUpperCase(): checks.$ZodCheckOverwrite<string> {
-  return _overwrite((input) => input.toUpperCase());
+  return _overwrite(toUpperCaseTx);
 }
 // slugify
 // @__NO_SIDE_EFFECTS__
 export function _slugify(): checks.$ZodCheckOverwrite<string> {
-  return _overwrite((input) => util.slugify(input));
+  return _overwrite(util.slugify);
 }
 
 ///////  collections   ///////
@@ -1853,13 +1858,14 @@ export function _stringFormat<Format extends string>(
   _params: string | $ZodStringFormatParams = {}
 ): schemas.$ZodCustomStringFormat<Format> {
   const params = util.normalizeParams(_params);
-  const def: schemas.$ZodCustomStringFormatDef = {
+  const def = {
     check: "string_format",
     type: "string",
     format,
-    fn: typeof fnOrRegex === "function" ? fnOrRegex : (val) => fnOrRegex.test(val),
+    ...(typeof fnOrRegex === "function" && { fn: fnOrRegex }),
     ...params,
-  };
+  } as schemas.$ZodCustomStringFormatDef;
+  // the constructor derives `fn` from a RegExp
   if (fnOrRegex instanceof RegExp) {
     def.pattern = fnOrRegex;
   }

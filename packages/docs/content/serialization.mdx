@@ -1,0 +1,187 @@
+---
+title: "Serialization"
+description: "How to turn Zod schemas into JSON and back"
+---
+
+import { Callout } from "fumadocs-ui/components/callout"
+
+<Callout type="warn">
+  **Experimental** — `z.toZSF()` and `z.fromZSF()` are not yet part of Zod's stable API. The format may change in future releases.
+</Callout>
+
+To turn a schema into JSON, use `z.toZSF()`. The output mirrors the schema's definition:
+
+```ts
+import * as z from "zod";
+
+const User = z.object({
+  name: z.string().min(1, "Required"),
+  email: z.email(),
+  role: z.enum(["admin", "user"]).default("user"),
+});
+
+z.toZSF(User);
+// => {
+//   $zod: "4.6.7",
+//   type: "object",
+//   shape: {
+//     name: { type: "string", checks: [{ check: "min_length", error: "Required", minimum: 1 }] },
+//     email: { type: "string", format: "email", check: "string_format", abort: false },
+//     role: {
+//       type: "default",
+//       innerType: { type: "enum", entries: { admin: "admin", user: "user" } },
+//       defaultValue: "user",
+//     },
+//   },
+// }
+```
+
+To rebuild the schema, pass that JSON to `z.fromZSF()`:
+
+```ts
+const json = z.toZSF(User);
+const Rebuilt = z.fromZSF(json);
+
+Rebuilt.parse({ name: "Ana", email: "ana@example.com" });
+// => { name: "Ana", email: "ana@example.com", role: "user" }
+```
+
+The rebuilt schema has the same methods as any other. In Zod Mini, `z.fromZSF()` builds Zod Mini schemas.
+
+## Functions
+
+Refinements, transforms, and other functions can't be turned into JSON, so `z.toZSF()` throws on them:
+
+```ts
+const isEven = (n: number) => n % 2 === 0;
+const Even = z.number().refine(isEven, "Must be even");
+
+z.toZSF(Even);
+// Error: toZSF: cannot serialize the function at .checks[0].fn; name it in the `functions` param
+```
+
+To keep one, name it in `functions`. Pass the same map to `z.fromZSF()`:
+
+```ts
+const json = z.toZSF(Even, { functions: { isEven } });
+// => {
+//   $zod: "4.6.7",
+//   type: "number",
+//   checks: [{ type: "custom", check: "custom", fn: { $fn: "isEven" }, error: "Must be even" }],
+// }
+
+z.fromZSF(json, { functions: { isEven } });
+```
+
+The functions behind `.trim()`, `.toLowerCase()`, `.toUpperCase()` and `.slugify()` are named already. Functions passed to `.superRefine()` and `.check()` can't be named, so use `.refine()` for those.
+
+## Non-strict mode
+
+By default, `z.toZSF()` throws on anything it can't carry. That includes an unnamed function, a symbol key, and a subclass of a Zod schema:
+
+```ts
+class Name extends z.ZodString {}
+
+z.toZSF(new Name({ type: "string" }));
+// Error: toZSF: cannot serialize a subclass of ZodString at the root, which would rebuild as a String
+```
+
+With `strict: false`, it leaves those parts out instead:
+
+```ts
+const Post = z.object({
+  title: z.string().refine((s) => s.trim() !== ""),
+  length: z.string().transform((s) => s.length),
+});
+
+z.toZSF(Post, { strict: false });
+// => {
+//   $zod: "4.6.7",
+//   type: "object",
+//   shape: {
+//     title: { type: "string" },
+//     length: { type: "pipe", in: { type: "string" }, out: { type: "any" } },
+//   },
+// }
+```
+
+An unnamed check or error message is dropped. A wrapper like `.default()` becomes the schema it wraps, and any other schema becomes `z.any()`. A subclass comes back as the class it extends.
+
+Pass the same option to `z.fromZSF()` to read a document that names functions you don't have.
+
+## Versions
+
+Every document records the version of Zod that wrote it, as `$zod`. By default, `z.fromZSF()` refuses one from a newer minor version or another major version:
+
+```ts
+z.fromZSF({ $zod: "4.7.0", type: "string" });
+// Error: fromZSF: the document was written by Zod 4.7.0, which this version (4.6.7) can't read; pass `strict: false` to read it anyway
+```
+
+## Values that aren't JSON
+
+A value JSON can't hold is tagged with a `$` key:
+
+```ts
+z.toZSF(z.date().default(new Date("2020-01-01")));
+// => {
+//   $zod: "4.6.7",
+//   type: "default",
+//   innerType: { type: "date" },
+//   defaultValue: { $date: "2020-01-01T00:00:00.000Z" },
+// }
+```
+
+| Tag | Holds |
+| --- | --- |
+| `$bigint` | a `bigint`, as a string |
+| `$date` | a `Date`, as an ISO string |
+| `$regexp` | a `RegExp`, as `"/source/flags"` |
+| `$number` | `NaN`, `Infinity`, `-Infinity` or `-0` |
+| `$undefined` | `undefined` |
+| `$symbol` | a symbol from `Symbol.for()` |
+| `$map` | a `Map`, as an array of entries |
+| `$set` | a `Set`, as an array |
+| `$fn` | the name of a function |
+
+A plain object whose only key starts with `$` is wrapped in `$escape`.
+
+## Shared and recursive schemas
+
+A schema used more than once, or one that contains itself, is written once with an `$id`. Each other use becomes a `$ref`:
+
+```ts
+const Category = z.object({
+  name: z.string(),
+  get children() {
+    return z.array(Category);
+  },
+});
+
+z.toZSF(Category);
+// => {
+//   $zod: "4.6.7",
+//   $id: "schema0",
+//   type: "object",
+//   shape: {
+//     name: { type: "string" },
+//     children: { type: "array", element: { $ref: "schema0" } },
+//   },
+// }
+```
+
+## Metadata
+
+Metadata in `z.globalRegistry`, like a `.describe()` description, goes under `meta`:
+
+```ts
+z.toZSF(z.string().describe("Full name"));
+// => { $zod: "4.6.7", type: "string", meta: { description: "Full name" } }
+```
+
+To read from another registry, pass `metadata`. To register into another registry when rebuilding, pass `registry`:
+
+```ts
+z.toZSF(schema, { metadata: myRegistry });
+z.fromZSF(json, { registry: myRegistry });
+```

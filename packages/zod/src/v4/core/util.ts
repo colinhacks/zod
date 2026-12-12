@@ -1357,9 +1357,13 @@ export function constantCatch<T>(value: T): () => T {
 /** Marks the `defaultValue` getter of a primitive constant default, which returns that primitive and does nothing else. */
 export const CONSTANT_DEFAULT = "~constantDefault";
 
+/** Marks the `defaultValue` getter of a factory default with the factory, so `toZSF()` can name it. */
+export const DEFAULT_FN = "~defaultFn";
+
 /** Builds a default or prefault def whose `defaultValue` calls a factory on every read and shallow-clones a constant. */
 export function defaultDef(type: "default" | "prefault", innerType: unknown, value: unknown): any {
   const get = typeof value === "function" ? () => value() : () => shallowClone(value);
   if (Object(value) !== value) (get as { [CONSTANT_DEFAULT]?: boolean })[CONSTANT_DEFAULT] = true;
+  else if (typeof value === "function") (get as { [DEFAULT_FN]?: unknown })[DEFAULT_FN] = value;
   return Object.defineProperty({ type, innerType }, "defaultValue", { get, enumerable: true, configurable: true });
 }
