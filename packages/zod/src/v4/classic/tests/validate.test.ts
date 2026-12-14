@@ -82,6 +82,7 @@ test("the validate shortcut is taken for callback-free schemas only", () => {
   expect(definite(z.object({ a: z.string().refine(() => true) }))).toBe(false);
   expect(definite(z.string().transform((v) => v))).toBe(false);
   expect(definite(z.custom(() => true))).toBe(false);
+  expect(definite(z.string().overwrite((v) => v))).toBe(false);
   expect(definite(z.number().catch(0))).toBe(false);
   expect(definite(z.lazy(() => z.string()))).toBe(false);
   expect(

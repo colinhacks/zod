@@ -439,12 +439,10 @@ function checkSeed(seed: number): void {
       if (a.value!.success) {
         expect(b.value!.data, `${label}: data`).toStrictEqual(a.value!.data);
         expect(shape(b.value!.data), `${label}: key order`).toEqual(shape(a.value!.data));
-        const again = [g.schema.safeParse(input), compiled.safeParse(input)];
-        if (again[0]!.success && again[1]!.success) {
-          const runtimeRefs = references(a.value!.data, again[0]!.data);
-          const compiledRefs = references(b.value!.data, again[1]!.data);
-          expect(compiledRefs.length, `${label}: references`).toBe(runtimeRefs.length);
-          compiledRefs.forEach((ref, i) => expect(ref === runtimeRefs[i], `${label}: reference ${i}`).toBe(true));
+        const [a2, b2] = [g.schema.safeParse(input), compiled.safeParse(input)];
+        if (a2.success && b2.success) {
+          const [r, c] = [references(a.value!.data, a2.data), references(b.value!.data, b2.data)];
+          expect(c.length === r.length && c.every((x, i) => x === r[i]), `${label}: references`).toBe(true);
         }
       } else {
         expect(b.value!.error!.issues, `${label}: issues`).toEqual(a.value!.error!.issues);

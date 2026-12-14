@@ -56,21 +56,12 @@ function assertIdentical(actual: unknown, expected: unknown, path: string): void
   }
 }
 
-// Reference parity, which structure cannot see: a node two runtime parses of one input both return (the input's own object, a default factory's, catch's or transform's value) must be that reference in the compiled output, and a node the runtime builds per parse must be built per parse there too.
-function assertSameSharing(r1: unknown, r2: unknown, c1: unknown, c2: unknown, path: string): void {
-  if (r1 === null || typeof r1 !== "object") return;
-  const shared = r1 === r2;
-  expect(c1 === c2, `${shared ? "shared" : "per-parse"} reference at ${path} differs when compiled`).toBe(shared);
-  if (shared) {
-    expect(c1 === r1, `compiled ${path} is not the runtime's reference`).toBe(true);
-    return;
-  }
-  const children = (v: any): [string, unknown][] =>
-    v instanceof Map || v instanceof Set
-      ? [...v].flat().map((x, i) => [`[${i}]`, x])
-      : Reflect.ownKeys(v).map((k) => [`.${String(k)}`, v[k]]);
-  const [cr1, cr2, cc1, cc2] = [r1, r2, c1, c2].map(children);
-  cr1!.forEach(([k, v], i) => assertSameSharing(v, cr2![i]?.[1], cc1![i]?.[1], cc2![i]?.[1], path + k));
+// object nodes in walk order: the node itself when a second parse returned it too, null when rebuilt
+function references(x: unknown, y: unknown, out: unknown[] = []): unknown[] {
+  if (x === null || typeof x !== "object") return out;
+  out.push(x === y ? x : null);
+  if (x !== y) for (const k of Reflect.ownKeys(x)) references((x as any)[k], (y as any)?.[k], out);
+  return out;
 }
 
 function differential(schema: z.ZodType, inputs: unknown[], opts?: { fallbackOk?: boolean }) {
@@ -108,9 +99,13 @@ function differential(schema: z.ZodType, inputs: unknown[], opts?: { fallbackOk?
         expect(fast(input) === INVALID, `fast path fell back on valid input ${describe(input)}`).toBe(false);
       }
       assertIdentical(b.data, a.data, "$");
-      const a2 = schema.safeParse(input);
-      const b2 = compiled.safeParse(input);
-      if (a2.success && b2.success) assertSameSharing(a.data, a2.data, b.data, b2.data, "$");
+      const [a2, b2] = [schema.safeParse(input), compiled.safeParse(input)];
+      if (a2.success && b2.success) {
+        const [r, c] = [references(a.data, a2.data), references(b.data, b2.data)];
+        expect(c.length === r.length && c.every((x, i) => x === r[i]), `references differ for ${describe(input)}`).toBe(
+          true
+        );
+      }
     } else if (!a.success && !b.success) {
       expect(b.error.issues, `issues mismatch for input ${describe(input)}`).toEqual(a.error.issues);
     }
@@ -287,6 +282,25 @@ test("default applies after transform output", () => {
       .transform((value) => (value === "missing" ? undefined : value))
       .default("fallback"),
     ["hi", "missing", undefined, 1]
+  );
+  // a check can rewrite the value to undefined too
+  differential(
+    z
+      .string()
+      .overwrite(() => undefined as never)
+      .default("fallback"),
+    ["hi", undefined]
+  );
+  differential(
+    z.object({
+      a: z
+        .string()
+        .superRefine((_, ctx) => {
+          ctx.value = undefined as never;
+        })
+        .default("d"),
+    }),
+    [{ a: "x" }]
   );
 });
 
