@@ -5,6 +5,8 @@ import { Doc } from "./doc.js";
 import { isBackEdge, isRecursiveSchema } from "./memoizer.js";
 import * as regexes from "./regexes.js";
 import {
+  handleArrayResult,
+  handlePropertyResult,
   isValidBase64,
   isValidBase64URL,
   isValidCIDRv6,
@@ -43,6 +45,12 @@ type CompiledFn<T> = ((input: unknown) => T | INVALID) & {
   bails?: boolean | undefined;
 };
 
+/** Run after the fast path rejects: the payload the runtime would produce, or INVALID to hand the whole parse to the runtime. */
+type Collector = (input: unknown, ctx: ParseContextInternal) => ParsePayload | INVALID;
+
+/** A clone's collector, compiled on first use; `keep` holds a failed payload for the clone's run to return. */
+type Collect = (input: unknown, ctx: ParseContextInternal, keep?: boolean) => ParsePayload | INVALID;
+
 /** Raised when the schema contains async refinements or transforms. Surfaces only under `compile(schema, { strict: true })`. */
 export class ZodCompileAsyncError extends Error {
   constructor(message = "z.compile does not support async refinements, transforms, or checks") {
@@ -76,6 +84,10 @@ interface CompileContext {
   definite: boolean;
   /** Set once the subtree can return INVALID for input the interpreter accepts or throws on, which a construct reading INVALID as a miss must pass up instead. */
   bails: boolean;
+  /** Set once the subtree hoists a callback, a regex or a validator: a check too costly to run a third time. */
+  costly?: boolean | undefined;
+  /** Set once the walk meets a schema that may run its own compiled wrapper, which a runtime run must flag to skip. */
+  wrapped?: boolean | undefined;
 }
 
 // Union of all check types we support in AOT compilation
@@ -130,7 +142,7 @@ export interface CompileOptions {
 export function compile<T extends SomeType>(schema: T, options?: CompileOptions): T {
   try {
     const parser = compileFn(schema);
-    const clone = withParser(schema, parser);
+    const clone = installParser(schema, parser, collectsAt(schema));
     // withParser leaves the parser as its own validator; the generated assert-only variant is better when we have one
     clone._zod.bag.validator = compileValidator(schema, parser as CompiledFn<unknown>);
     return clone;
@@ -153,6 +165,15 @@ export function compile<T extends SomeType>(schema: T, options?: CompileOptions)
  * a parser where `new Function` is unavailable.
  */
 export function withParser<T extends SomeType>(schema: T, parser: (input: unknown) => core.output<T> | INVALID): T {
+  return installParser(schema, parser, false);
+}
+
+// `collects`: the schema has a collector, which a rejection runs rather than the whole runtime
+function installParser<T extends SomeType>(
+  schema: T,
+  parser: (input: unknown) => core.output<T> | INVALID,
+  collects: boolean
+): T {
   // generated code never receives the parse context, so only the runtime can close a reference cycle; compileFn refuses these too
   if (isRecursiveSchema(schema as any)) {
     throw new ZodCompileUnsupportedError("a schema whose subtree contains a reference cycle");
@@ -165,8 +186,32 @@ export function withParser<T extends SomeType>(schema: T, parser: (input: unknow
   };
   const originalRun = liveRun.__originalRun ?? liveRun;
 
+  // compiled on the first rejection, so a schema that never fails never builds one
+  let collector: Collector | null | undefined = collects ? undefined : null;
+  // a failed payload the clone's own `parse`/`safeParse` collected, kept for the run they call next to return as is
+  let handoff: { input: unknown; payload: ParsePayload } | undefined;
+  const collect: Collect = (input, ctx, keep) => {
+    if (collector === undefined) {
+      try {
+        collector = compileCollector(schema) ?? null;
+      } catch {
+        collector = null;
+      }
+    }
+    // abortEarly stops at the first aborting issue, which the collector walks past
+    if (collector === null || ctx.abortEarly) return INVALID;
+    const p = collector(input, ctx);
+    if (keep && p !== INVALID && p.issues.length) handoff = { input, payload: p };
+    return p;
+  };
+
   // Delegate to the *original* schema's run on bypass/fallback, not the clone's. The original closed over its own `inst` at construction time, and issue payloads use that reference to derive things like the class name for `z.instanceof(Test)`; calling the clone's freshly-initialized run would push issues with `inst === clone` and diverge from the original schema's error messages.
   const wrapped = (payload: ParsePayload, ctx: ParseContextInternal): any => {
+    if (handoff !== undefined) {
+      const h = handoff;
+      handoff = undefined;
+      if (h.input === payload.value) return absorbPayload(payload, h.payload);
+    }
     if (
       ctx?.async ||
       ctx?.direction === "backward" ||
@@ -186,6 +231,8 @@ export function withParser<T extends SomeType>(schema: T, parser: (input: unknow
       payload.value = out;
       return payload;
     }
+    const p = collect(payload.value, ctx ?? ({ async: false } as ParseContextInternal));
+    if (p !== INVALID) return absorbPayload(payload, p);
     // Mark this parse as runtime-driven: under global mode every nested schema carries its own compiled wrapper, and without the flag the parent's runtime fallback re-enters each child's fast path, running user callbacks a third time on invalid input.
     if (ctx) (ctx as Record<symbol, unknown>)[FALLBACK_FLAG] = true;
     return originalRun(payload, ctx);
@@ -198,38 +245,72 @@ export function withParser<T extends SomeType>(schema: T, parser: (input: unknow
   clone._zod.run = wrapped;
 
   // The fast parse/safeParse closures fall back through the source schema's methods. If the source is shim- or wrapper-managed, those methods route into a compiled run and would execute user callbacks a third time on invalid input — the plain method → wrapper path is exactly 2x, so skip.
-  if (!liveRun.__originalRun) installCompiledUserMethods(clone, schema, parser as CompiledFn<core.output<T>>);
+  if (!liveRun.__originalRun) {
+    installCompiledUserMethods(clone, schema, parser as CompiledFn<core.output<T>>, collects ? collect : undefined);
+  }
 
   return clone;
+}
+
+function absorbPayload(payload: ParsePayload, p: ParsePayload): ParsePayload {
+  for (const iss of p.issues) payload.issues.push(iss);
+  payload.value = p.value;
+  return payload;
+}
+
+// the result of a rejected input: the collector's payload, through the clone's own method when it has issues, or else the whole runtime's
+function rejected(
+  target: unknown,
+  data: unknown,
+  params: { abortEarly?: boolean } | undefined,
+  collect: Collect,
+  original: (data: unknown, params: unknown) => unknown,
+  own: (data: unknown, params: unknown) => unknown,
+  result: boolean
+): unknown {
+  // built as `safeParse` builds it, so the runtime sees one context shape
+  const ctx = (params ? { ...params, async: false } : { async: false }) as ParseContextInternal;
+  const p = collect(data, ctx, true);
+  if (p === INVALID) return original(data, params);
+  if (p.issues.length) return own.call(target, data, params);
+  return result ? { success: true, data: p.value } : p.value;
 }
 
 function installCompiledUserMethods<T extends SomeType>(
   target: T,
   source: T,
-  parser: CompiledFn<core.output<T>>
+  parser: CompiledFn<core.output<T>>,
+  collect: Collect | undefined
 ): void {
   const targetAny = target as any;
   const sourceAny = source as any;
 
   if (typeof sourceAny.safeParse === "function") {
     const originalSafeParse = sourceAny.safeParse;
-    targetAny.safeParse = (data: unknown, params?: unknown) => {
+    // the clone's own method builds the result through its compiled run, which returns the handed-off payload
+    const ownSafeParse = targetAny.safeParse;
+    targetAny.safeParse = (data: unknown, params?: { abortEarly?: boolean }) => {
       const out = parser(data);
       if (out !== INVALID) {
         return { success: true, data: out };
       }
-      return originalSafeParse(data, params);
+      return collect
+        ? rejected(target, data, params, collect, originalSafeParse, ownSafeParse, true)
+        : originalSafeParse(data, params);
     };
   }
 
   if (typeof sourceAny.parse === "function") {
     const originalParse = sourceAny.parse;
-    targetAny.parse = (data: unknown, params?: unknown) => {
+    const ownParse = targetAny.parse;
+    targetAny.parse = (data: unknown, params?: { abortEarly?: boolean }) => {
       const out = parser(data);
       if (out !== INVALID) {
         return out;
       }
-      return originalParse(data, params);
+      return collect
+        ? rejected(target, data, params, collect, originalParse, ownParse, false)
+        : originalParse(data, params);
     };
   }
 }
@@ -290,7 +371,240 @@ export function compileFn<T extends SomeType>(schema: T, options?: CompileFnOpti
   return fn;
 }
 
+/** @internal Generate the function a rejected compiled parse runs instead of the whole runtime, or undefined when its root holds no array. */
+export function compileCollector(schema: SomeType): Collector | undefined {
+  if (!collectsAt(schema)) return undefined;
+  const ctx: CompileContext = {
+    constants: new Map(),
+    constantCounter: 0,
+    varCounter: 0,
+    definite: true,
+    bails: false,
+  };
+  const doc = new Doc(["input", "ctx"]);
+  // a root that fails its own type check has nothing to merge, so the whole parse goes to the runtime
+  generateCollect(doc, ctx, schema, "input", "return INVALID;", (p) => `return ${p};`);
+  // the flag adds a key to the parse context, and a second context shape slows every runtime parse that reads one
+  if (!ctx.wrapped) {
+    for (const [name, v] of ctx.constants) {
+      if (v === runChild) ctx.constants.set(name, runUnflagged);
+    }
+  }
+  const F = Function;
+  const factory = new F("INVALID", ...ctx.constants.keys(), `return (input, ctx) => {\n${doc.content.join("\n")}\n}`);
+  return factory(INVALID, ...ctx.constants.values()) as Collector;
+}
+
+// pure helpers a check may call and still be cheap to run again
+const CHEAP: Set<unknown> = new Set([
+  util.codePointLength,
+  util.floatSafeRemainder,
+  util.isPlainObject,
+  util.toPropertyKey,
+  Object.prototype.propertyIsEnumerable,
+]);
+
+/** Whether the collector walks into `schema` rather than checking it as a unit: a container whose issues are its children's, holding an array below it. */
+function collectsAt(schema: SomeType): boolean {
+  const def = schema._zod.def as {
+    type: string;
+    checks?: unknown[];
+    catchall?: SomeType;
+    shape?: Record<PropertyKey, SomeType>;
+    innerType?: SomeType;
+  };
+  if (def.checks?.length) return false;
+  switch (def.type) {
+    case "array":
+      return true;
+    case "object": {
+      if (def.catchall) return false;
+      const keys = Reflect.ownKeys(def.shape!);
+      return !keys.includes("__proto__") && keys.some((k) => collectsAt(def.shape![k as string]!));
+    }
+    case "nullable":
+      return collectsAt(def.innerType!);
+    case "optional":
+      return (isExactOptional(schema) || def.innerType!._zod.optin !== "defaulted") && collectsAt(def.innerType!);
+    default:
+      return false;
+  }
+}
+
+/** Writes the walk of a container `collectsAt` accepts: its own type check failing runs `fail`, and the payload it builds goes to `failWith`. */
+function generateCollect(
+  doc: Doc,
+  ctx: CompileContext,
+  schema: SomeType,
+  accessor: string,
+  fail: string,
+  failWith: (payload: string) => string
+): void {
+  const def = schema._zod.def as {
+    type: string;
+    shape: Record<PropertyKey, SomeType>;
+    element: SomeType;
+    innerType: SomeType;
+  };
+  if ((schema._zod.run as { __originalRun?: unknown }).__originalRun) ctx.wrapped = true;
+  switch (def.type) {
+    case "nullable":
+    case "optional": {
+      // both hand any other value to the inner as is
+      const passed = def.type === "nullable" ? "null" : isExactOptional(schema) ? null : "undefined";
+      if (passed) doc.write(`if (${accessor} === ${passed}) ${failWith(`{ value: ${accessor}, issues: [] }`)}`);
+      generateCollect(doc, ctx, def.innerType, accessor, fail, failWith);
+      return;
+    }
+    case "object": {
+      doc.write(objectGuard(accessor).replace("return INVALID;", () => fail));
+      const keys = Reflect.ownKeys(def.shape) as (string | symbol)[];
+      const meta = addConstant(ctx, { keys, shape: def.shape } satisfies ObjectMeta);
+      const merge = addConstant(ctx, propertyResult);
+      const fin = newVar(ctx);
+      doc.write(`const ${fin} = { value: {}, issues: [] };`);
+      keys.forEach((key, i) => {
+        const kx = typeof key === "symbol" ? addConstant(ctx, key) : util.esc(key);
+        const value = newVar(ctx);
+        const r = newVar(ctx);
+        doc.write(`const ${value} = ${accessor}[${kx}];`);
+        doc.write(`let ${r};`);
+        // an absent key runs on undefined, and the runtime's handler decides what its issues mean
+        const presence = requiresPresenceCheck(def.shape[key]!) ? `if (!(${kx} in ${accessor})) return INVALID;` : "";
+        const out = collectsAt(def.shape[key]!) ? "undefined" : newVar(ctx);
+        if (out !== "undefined") doc.write(`let ${out};`);
+        collectChild(doc, ctx, def.shape[key]!, value, (p) => `${r} = ${p};`, out, presence);
+        // merged as soon as it ran, as the runtime does, so the presence check sees the input as it is then
+        doc.write(`${merge}(${meta}, ${i}, ${fin}, ${accessor}, ${r}, ${out});`);
+      });
+      doc.write(failWith(fin));
+      return;
+    }
+    case "array": {
+      doc.write(`if (!Array.isArray(${accessor})) ${fail}`);
+      const out = newVar(ctx);
+      const fin = newVar(ctx);
+      const i = newVar(ctx);
+      const merge = addConstant(ctx, arrayResult);
+      doc.write(`const ${out} = new Array(${accessor}.length);`);
+      doc.write(`let ${fin};`);
+      doc.write(`for (let ${i} = 0; ${i} < ${accessor}.length; ${i}++) {`);
+      doc.indented((d) => {
+        const value = newVar(ctx);
+        d.write(`const ${value} = ${accessor}[${i}];`);
+        collectChild(
+          d,
+          ctx,
+          def.element,
+          value,
+          (p) => `${fin} = ${merge}(${fin}, ${out}, ${i}, ${p});`,
+          `${out}[${i}]`
+        );
+      });
+      doc.write(`}`);
+      doc.write(failWith(`${fin} ?? { value: ${out}, issues: [] }`));
+      return;
+    }
+  }
+}
+
+/** Writes one child of a walked container: a walked child records its payload, any other stores its output in `target` or, failing, records its runtime run. */
+function collectChild(
+  doc: Doc,
+  ctx: CompileContext,
+  child: SomeType,
+  value: string,
+  record: (payload: string) => string,
+  target: string,
+  presence = ""
+): void {
+  const rerun = record(`${addConstant(ctx, runChild)}(${addConstant(ctx, child)}, ${value}, ctx)`);
+  if (collectsAt(child)) {
+    const label = `l${ctx.varCounter++}`;
+    doc.write(`${label}: {`);
+    doc.indented((d) =>
+      generateCollect(d, ctx, child, value, `{ ${rerun} break ${label}; }`, (p) => `{ ${record(p)} break ${label}; }`)
+    );
+    doc.write(`}`);
+    return;
+  }
+  const undo = mark(doc, ctx);
+  const outerCostly = ctx.costly;
+  ctx.costly = false;
+  const start = doc.content.length;
+  if (presence) doc.write(presence);
+  doc.write(`${target} = ${compileChild(doc, ctx, child, value)};`);
+  // a callback, regex or validator already ran in the fast path, and checking it here before the runtime would run it a third time
+  if (ctx.costly) {
+    undo();
+    doc.write(rerun);
+  } else {
+    catchFailures(doc, start, newVar(ctx), rerun);
+  }
+  ctx.costly = outerCostly;
+}
+
+/** Returns a function that discards everything generated since, so a subtree can be written another way. */
+function mark(doc: Doc, ctx: CompileContext): () => void {
+  const contentLen = doc.content.length;
+  const constantCount = ctx.constants.size;
+  const { constantCounter, varCounter, bails } = ctx;
+  return () => {
+    doc.content.length = contentLen;
+    for (const k of Array.from(ctx.constants.keys()).slice(constantCount)) ctx.constants.delete(k);
+    ctx.constantCounter = constantCounter;
+    ctx.varCounter = varCounter;
+    ctx.bails = bails;
+  };
+}
+
+// shared by every child the walk accepted, whose payload no handler writes to
+const NO_ISSUES: never[] = [];
+
+// Runs one child on the runtime, as its container would.
+function runChild(schema: SomeType, value: unknown, ctx: ParseContextInternal): ParsePayload {
+  // the fast path already ran every compiled wrapper the runtime meets from here
+  (ctx as Record<symbol, unknown>)[FALLBACK_FLAG] = true;
+  return runUnflagged(schema, value, ctx);
+}
+
+function runUnflagged(schema: SomeType, value: unknown, ctx: ParseContextInternal): ParsePayload {
+  const r = (schema._zod.run as (p: ParsePayload, c: ParseContextInternal) => ParsePayload | Promise<ParsePayload>)(
+    { value, issues: [] },
+    ctx
+  );
+  if (r instanceof Promise) throw new $ZodAsyncError();
+  return r;
+}
+
+interface ObjectMeta {
+  keys: (string | symbol)[];
+  shape: Record<PropertyKey, SomeType>;
+}
+
+// the runtime object's merge of one key: the runtime's payload where the key went to it, the compiled output otherwise
+function propertyResult(
+  meta: ObjectMeta,
+  i: number,
+  final: ParsePayload,
+  input: Record<PropertyKey, unknown>,
+  r: ParsePayload | undefined,
+  out: unknown
+): void {
+  const key = meta.keys[i]!;
+  const el = meta.shape[key]!._zod;
+  handlePropertyResult(r ?? { value: out, issues: NO_ISSUES }, final, key, input, el.optin, el.optout);
+}
+
+// the runtime array's merge for one element that went to the runtime; the compiled output holds the rest
+function arrayResult(fin: ParsePayload | undefined, out: unknown[], i: number, r: ParsePayload): ParsePayload {
+  fin ??= { value: out, issues: [] };
+  handleArrayResult(r, fin as ParsePayload<unknown[]>, i);
+  return fin;
+}
+
 function addConstant(ctx: CompileContext, value: unknown): string {
+  if (typeof value === "function" ? !CHEAP.has(value) : value instanceof RegExp) ctx.costly = true;
   // Check if we already have this constant
   for (const [name, v] of ctx.constants) {
     if (v === value) return name;
@@ -352,24 +666,13 @@ function compileChild(
   accessor: string,
   needsValue = true
 ): string | null {
-  const contentLen = doc.content.length;
-  const constantCount = ctx.constants.size;
-  const constantCounter = ctx.constantCounter;
-  const varCounter = ctx.varCounter;
-  const bails = ctx.bails;
+  const undo = mark(doc, ctx);
   try {
     return generateCheck(doc, ctx, schema, accessor, needsValue);
   } catch (err) {
     if (!(err instanceof ZodCompileUnsupportedError) || !err.islandable) throw err;
-    doc.content.length = contentLen;
-    if (ctx.constants.size > constantCount) {
-      const trailing = Array.from(ctx.constants.keys()).slice(constantCount);
-      for (const k of trailing) ctx.constants.delete(k);
-    }
-    ctx.constantCounter = constantCounter;
-    ctx.varCounter = varCounter;
     // an island answers exactly, so the abandoned attempt's bail-out no longer applies
-    ctx.bails = bails;
+    undo();
     return emitRuntimeIsland(doc, ctx, schema, accessor);
   }
 }
@@ -392,6 +695,8 @@ function catchFailures(doc: Doc, start: number, name: string, onFail: string): v
 function emitRuntimeIsland(doc: Doc, ctx: CompileContext, schema: SomeType, accessor: string): string {
   // an islanded child answers INVALID for an async run too, which the interpreter throws for
   ctx.definite = false;
+  // its subtree goes unwalked
+  ctx.wrapped = true;
   const schemaConst = addConstant(ctx, schema);
   const runConst = addConstant(ctx, runtimeRun);
   const outVar = newVar(ctx);
@@ -998,6 +1303,7 @@ function generateCheck(
 ): string | null {
   const def = schema._zod.def;
   const type = def.type as SupportedSchemaType;
+  if ((schema._zod.run as { __originalRun?: unknown }).__originalRun) ctx.wrapped = true;
 
   // A coercing schema would compile to the bare type test and reject what it should convert; inside a union that reads as a rejected branch, so refuse at codegen.
   if ((def as { coerce?: boolean }).coerce) {
@@ -2215,6 +2521,7 @@ function generateTemplateLiteralCheck(doc: Doc, ctx: CompileContext, schema: Som
 function generateLazyCheck(doc: Doc, ctx: CompileContext, schema: SomeType, accessor: string): string {
   // For lazy schemas, we use a cached parser that falls back to runtime Zod parsing This handles recursive schemas correctly by avoiding infinite compilation loops
   const def = schema._zod.def as unknown as { getter: () => SomeType };
+  ctx.wrapped = true;
   const getterConst = addUserConstant(ctx, def.getter);
   const cacheConst = addConstant(ctx, { parser: null as ((input: unknown) => unknown) | null });
 

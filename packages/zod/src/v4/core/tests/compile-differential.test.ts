@@ -916,6 +916,79 @@ test("a thenable predicate throws rather than rejecting", () => {
   );
 });
 
+test("a failing parse collects every issue in the runtime's order and paths", () => {
+  const Item = z.object({ id: z.number(), tags: z.array(z.string().min(2)), note: z.string().optional() });
+  const schema = z.object({
+    a: z.string(),
+    b: z.number(),
+    items: z.array(Item),
+    maybe: Item.nullable(),
+    opt: Item.optional(),
+    exact: z.object({ x: z.number() }).exactOptional(),
+    pair: z.tuple([z.string(), z.number()], z.boolean()),
+    either: z.union([z.string(), z.number()]),
+    any: z.any(),
+  });
+  differential(schema, [
+    {},
+    {
+      a: 1,
+      b: "x",
+      items: [{ id: "1", tags: ["ok", 1, "x"] }, { tags: [] }, null, { id: 2, tags: [], note: 5 }],
+      maybe: { id: 1, tags: [3] },
+      opt: { id: "x", tags: [] },
+      exact: { x: "y" },
+      // the runtime reports a rest element before the fixed items
+      pair: [1, "a", true, 0, false],
+      either: null,
+    },
+    {
+      a: "a",
+      b: 1,
+      items: [{ id: 1, tags: ["ok"] }],
+      maybe: null,
+      opt: undefined,
+      exact: undefined,
+      pair: ["a", 1],
+      either: 1,
+      any: 0,
+    },
+    { a: "a", b: 1, items: [], maybe: null, pair: ["a", 1], either: "x", any: undefined },
+  ]);
+  // a container with checks of its own, a catchall or strict keys goes to the runtime whole
+  differential(
+    z.object({
+      checked: z.array(z.number()).min(3),
+      refined: z.object({ n: z.number() }).refine((v) => v.n > 0),
+      strict: z.strictObject({ n: z.number() }),
+      loose: z.looseObject({ n: z.number() }),
+      tail: z.tuple([z.string(), z.number().optional()]),
+      record: z.record(z.string(), z.number()),
+      list: z.array(z.number()),
+    }),
+    [
+      {
+        checked: [1, "x"],
+        refined: { n: "x" },
+        strict: { n: "x", extra: 1 },
+        loose: { n: "x" },
+        tail: [1, "x"],
+        record: { a: "x" },
+        list: [1, "x"],
+      },
+      {
+        checked: [1, 2, 3],
+        refined: { n: -1 },
+        strict: { n: 1 },
+        loose: { n: 1, m: 2 },
+        tail: ["a"],
+        record: {},
+        list: [],
+      },
+    ]
+  );
+});
+
 // Generated corpus. The hand-written fixtures above pin the shapes we reasoned about; this covers the combinations nobody thought to write, which is where a codegen flag actually breaks. Seeded so a failure reproduces.
 function makeRng(seed: number): () => number {
   let a = seed;

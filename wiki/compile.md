@@ -6,7 +6,7 @@ AOT compiler for v4 schemas.
 
 Two entry points, intentionally non-overlapping:
 
-- `z.compile(schema)` — returns a cloned schema whose `_zod.run` runs an AOT-compiled fast path, falling back to the original `_zod.run` on failure. Eager compile at call time. Original schema untouched. Clone is a normal `ZodType` — `.parse`, `.safeParse`, `.refine`, `.extend`, intersection, pipe, etc. all work as usual. Note that derivations (`.refine`, `.extend`, `.optional`, `.meta`, …) construct *new* schemas that do not inherit the fast path — compile the final schema, not an intermediate. Never throws: a schema the compiler refuses comes back unchanged and keeps using the runtime parser, matching what global mode already does. `z.compile(schema, { strict: true })` raises the refusal instead, which is what the bench matrix and the fuzzer use to classify a schema.
+- `z.compile(schema)` — returns a cloned schema whose `_zod.run` runs an AOT-compiled fast path. On a failure, a second compiled function collects the issues, handing the failing children to the original runtime. Eager compile at call time. Original schema untouched. Clone is a normal `ZodType` — `.parse`, `.safeParse`, `.refine`, `.extend`, intersection, pipe, etc. all work as usual. Note that derivations (`.refine`, `.extend`, `.optional`, `.meta`, …) construct *new* schemas that do not inherit the fast path — compile the final schema, not an intermediate. Never throws: a schema the compiler refuses comes back unchanged and keeps using the runtime parser, matching what global mode already does. `z.compile(schema, { strict: true })` raises the refusal instead, which is what the bench matrix and the fuzzer use to classify a schema.
 - `import "zod/compile"` — installs a global post-processor that wraps every newly-constructed schema with a one-shot lazy compile shim. Backed by a subpath export whose backing module is marked `sideEffects: true` in `package.json`.
 
 There is no `z.compile()` no-arg form. Different shapes for different jobs: explicit per-schema compile vs. project-wide opt-in.
@@ -17,7 +17,15 @@ There is no `z.compile()` no-arg form. Different shapes for different jobs: expl
 
 ## Failure model
 
-The compiled fast path is a happy-path validator. It returns the parsed/transformed output or an `INVALID` sentinel. On `INVALID`, the wrapper calls the original `_zod.run` to produce the canonical `ZodError`.
+The compiled fast path is a happy-path validator. It returns the parsed/transformed output or an `INVALID` sentinel, and holds no failure handling of its own.
+
+On `INVALID`, the wrapper runs the schema's **collector**, compiled on the first failure and kept:
+
+- It walks the containers above every array in compiled code, and checks each other child as one **unit** with the fast path's own codegen.
+- A failed unit goes to the runtime (`child._zod.run` with the parse's context), and each container merges the results through the runtime's own handlers (`handlePropertyResult`, `handleArrayResult`).
+- A unit that hoists a callback, a regex or a validator goes to the runtime unchecked, since it already ran once in the fast path. A cheaper unit is checked again, so a failing one reads its input's properties three times rather than twice, which a getter or a Proxy trap can observe.
+- Objects with no array below them, checks of their own, a catchall or strict keys are units, as are tuples, unions, intersections and records.
+- A schema with no array has no collector, and its failure runs the whole runtime as before. So does a root that fails its own type check, and a caller passing `abortEarly`.
 
 `INVALID` is not uniformly a rejection, so codegen tracks a `definite` flag and `z.validate` skips its interpreted fallback only while it survives. Two things clear it. Any hoisted **user callback** — a refine, transform, custom predicate, catch value or lazy getter — clears it through `addUserConstant`, because that callback can throw and generated code can return `INVALID` before ever reaching it, so the rejection is no longer proof the interpreter would have rejected rather than thrown. The gap that keeps this necessary is the **check chain**: a continuable issue such as `.min()` does not settle the interpreter's walk, so `z.string().min(5).refine(boom)` on `"ab"` reaches the refine and throws, where generated code returned `INVALID` at the failed `.min()`. Between *children* the two now agree — #6544 gave the interpreter the same first-failure exit — so the sibling case alone would no longer justify the flag. A **runtime island** and a **record key whose own compile is not definite** clear it directly, for the same reason applied to a construct rather than a callback. An **intersection** clears it for the stronger reason below. What survives is the callback-free subset — type, range and format checks, enums, literals, unions, and object, array and tuple members — which is the shape a type guard is usually asked about.
 
@@ -34,8 +42,8 @@ A catch clears the flag, since it re-runs its inner on the interpreter whenever 
 
 Consequences:
 
-- 100% error parity with uncompiled Zod by construction. The fast path never produces errors; the runtime is the only source of `ZodError`s. We don't maintain a second error-path implementation, which is the main reason this design is preferable to arktype's dual `Allows` + `Apply` codegen.
-- User-supplied `.refine` / `.transform` / `.superRefine` callbacks run **at most twice** on invalid input — once in the fast path, once in the runtime fallback. This matches Zod's existing Standard Schema sync-then-async behavior. The bound is enforced, including under global mode where every nested schema carries its own compiled wrapper: when a wrapper falls back it flags the parse ctx, and downstream compiled wrappers skip their fast paths for the rest of that parse.
+- 100% error parity with uncompiled Zod by construction. Compiled code never builds an issue: each one comes from a failing child's runtime run, merged by the runtime's handlers. We don't maintain a second error-path implementation, which is the main reason this design is preferable to arktype's dual `Allows` + `Apply` codegen.
+- User-supplied `.refine` / `.transform` / `.superRefine` callbacks run **at most twice** on invalid input — once in the fast path, once on the runtime. This matches Zod's existing Standard Schema sync-then-async behavior. The bound is enforced, including under global mode where every nested schema carries its own compiled wrapper: before a child goes to the runtime the parse ctx is flagged, and downstream compiled wrappers skip their fast paths for the rest of that parse. Two gaps remain. A `z.lazy()` or a runtime island runs its child with a fresh context, so under global mode a child that fails there can still run a callback three times. A `.catch()` that recovered in the fast path has already run its inner twice, compiled and then on the runtime, and runs it a third time when another child fails.
 - Success-path *value* parity is the compiler's responsibility, verified via differential tests against the runtime (key order, `undefined`-valued vs absent keys, array holes, frozenness, and NaN/-0 included — plus a per-fixture assertion that the fast path actually produced the value rather than silently falling back). It is not free; it has to be earned per schema type and per check.
 - Anything the fast path can't model *exactly* raises `ZodCompileUnsupportedError` at codegen time, which `compile()` absorbs by returning the schema uncompiled unless `strict` is set — there are no silently-dead always-fallback fast paths and no plain `Error` escapes, and a `new Function` failure (malformed codegen, CSP rejection) is converted to the same type. Containers island unsupported children; unions don't (a falsely-rejecting branch would corrupt match semantics), and `z.xor` always falls back for the same reason. Custom `when`-gated checks, NaN/Invalid-Date comparison bounds, and `__proto__` shape/record keys also force fallback.
 - String formats are classified by an **allowlist** of formats whose `def.pattern` is the complete check, not by whether a pattern exists. Several formats advertise a shape-only pattern and validate the rest separately — `credit_card` (Luhn digit), `iban` (mod-97 checksum), `base64`, `base64url`, `jwt`, `ipv6`, `cidrv6`, `url` — and those hoist the runtime validator instead. A custom format compiles `def.fn`, the predicate the runtime itself calls, rather than trusting the pattern it was built from. A format that appears in neither list loses its fast path rather than compiling to a regex that accepts more than the runtime does.
@@ -79,26 +87,32 @@ Children of the cloned schema are shared by reference with the original. `z.comp
 
 ## Non-goals
 
-- **Two compiled codegens per node (arktype-style `Allows` + `Apply`).** Declined; see [Why the failure path is not worth compiling](#why-the-failure-path-is-not-worth-compiling). The runtime-fallback model gets us error parity without the maintenance cost of a parallel error-path codegen.
+- **Two compiled codegens per node (arktype-style `Allows` + `Apply`).** Declined; see [The failure path](#the-failure-path). The runtime-fallback model gets us error parity without the maintenance cost of a parallel error-path codegen.
 - **Returning a function instead of a schema.** Considered. Returning a schema preserves chaining and composition, integrates with Standard Schema via the existing `safeParse → _zod.run` path, and lets the fast path be exposed transparently with no parallel API surface.
 - **In-place mutation of the input schema.** Considered. Cloning avoids the mutation-surprise footgun for library code that takes user schemas as inputs.
 - **Public `globalConfig.postProcessor`.** Internal implementation detail. Not documented as part of the public config surface. If multiple consumers ever need to register hooks, this becomes a registry, not a single slot.
 
-## Why the failure path is not worth compiling
+## The failure path
 
-An Apply-mode codegen would replace the runtime walk a failed parse falls back to. That walk is 1.4-9.5% of a failing `safeParse`; producing the error is the other 90-99%.
+A failing compiled parse used to re-walk the whole input on the runtime. On collection-heavy input that walk was most of the cost: about 65% of a failing `safeParse` on ArkType's `items` input. The collector replaces it where it pays.
 
-| case | walk | `finalizeIssue` | `new ZodError` | total | walk share |
-| --- | --- | --- | --- | --- | --- |
-| `z.string()` invalid | 13ns | 136ns | 777ns | 926ns | 1.4% |
-| 5-key object, one bad key | 69ns | 198ns | 680ns | 947ns | 7.3% |
-| nested 3-deep | 75ns | 212ns | 2181ns | 2468ns | 3.0% |
-| array of 20, one bad element | 71ns | 174ns | 2242ns | 2487ns | 2.9% |
-| 243-leaf object | 2434ns | 12043ns | 11233ns | 25709ns | 9.5% |
+Measured on ArkType's invalid inputs against `main` at e328b699 (Node 24, minimum of 8 interleaved processes):
 
-Under 10%, for a second emission mode through every generator and twice the generated code per schema. The lever for failure-path performance is error construction, not the compiler — and past a few issues, resolving their messages costs more than building the error.
+| input | `safeParse().error.issues` | `safeParse().issues` |
+| --- | --- | --- |
+| items: 100 objects, one bad | 4,753 → 2,373 ns | 3,685 → 1,341 ns |
+| product: 16 issues | 12.6 → 12.3 µs | 11.0 → 10.8 µs |
+| moltar: no array, so no collector | 1,426 → 1,432 ns | 502 → 499 ns |
+| patterns: a regex on a 10k-char string | 61.1 → 61.1 µs | 59.5 → 59.8 µs |
 
-The one exception is a hoisted validator that is expensive on its own: `z.url()` runs `new URL()` in the fast path and again in the fallback, and on invalid input that second run is visible — 0.57x against the runtime in a one-off measurement, the one place the run-twice bound has a price. It is the validator's cost, not the walk's, so it does not change the conclusion above; it argues for caching the fast path's verdict on an input, not for compiling the failure path.
+Valid parses are unchanged, since the fast path's generated code is byte-identical. A schema's first failure compiles its collector once: 31 µs for `items`, 363 µs for `product`.
+
+Why it's shaped this way:
+
+- **A second function, not a collecting fast path.** Built into the fast path itself, the failure branches took `moltar`'s parser past V8's 460-byte inlining limit, and its valid parse went from 12 to 25 ns. Once those branches had run in a process, V8 kept them live, and valid `items` slowed from 563 to 702 ns. A separate function avoids both. ArkType's `Allows` and `Apply` traversals are split the same way.
+- **A unit that calls out goes straight to the runtime.** Compiled code never builds an issue, so a failing unit always runs on the runtime too. Checking a callback, a regex or a validator again in the collector would make that a third run. That's why `patterns` gains nothing: its failing regex still runs twice, never three times.
+- **Only containers above an array are walked.** Merging a key through the runtime's handler costs more than the runtime's own walk of a small object, and a failing leaf's runtime work is the same either way. `product` spends its time on its 16 failing leaves and six URL checks. An array of 100 objects with one bad one skips 99 runtime element walks.
+- **Issues still come from the runtime.** Building them in compiled code would take a second issue path through every check, an estimated 2.5–4.5 KB gzipped for compile users. What remains of a failing parse after the walk is finalizing issues and building the error, which no codegen removes.
 
 ## Runtime islands
 

@@ -1872,7 +1872,8 @@ const arraySize = (input: unknown): number => (Array.isArray(input) ? input.leng
 const mapSize = (input: unknown): number => (input instanceof Map ? input.size : -1);
 const setSize = (input: unknown): number => (input instanceof Set ? input.size : -1);
 
-function handleArrayResult(result: ParsePayload<any>, final: ParsePayload<any[]>, index: number) {
+/** @internal */
+export function handleArrayResult(result: ParsePayload<any>, final: ParsePayload<any[]>, index: number): void {
   if (result.issues.length) {
     util.pushPrefixed(final.issues, index, result.issues);
   }
@@ -2002,14 +2003,15 @@ export type $InferObjectInput<T extends $ZodLooseShape, Extra extends Record<str
         } & Extra
       >;
 
-function handlePropertyResult(
+/** @internal */
+export function handlePropertyResult(
   result: ParsePayload,
   final: ParsePayload,
   key: PropertyKey,
   input: any,
   optin: "optional" | "defaulted" | undefined,
   optout: "optional" | undefined
-) {
+): void {
   const isPresent = key in input;
   const isOptionalOut = optout === "optional";
   // The middle rung means "absence permitted, nothing supplied in its place", so an absent key contributes nothing — whatever the schema made of `undefined` is invented, not substituted. Only `optional` reaches this with a value: `defaulted` substitutes, and a schema that isn't optional-out has to keep the key.
