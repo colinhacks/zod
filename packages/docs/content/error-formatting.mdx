@@ -6,7 +6,7 @@ description: "Utilities for formatting and displaying Zod errors"
 import { Callout } from "fumadocs-ui/components/callout";
 import { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
 
-Zod emphasizes _completeness_ and _correctness_ in its error reporting. In many cases, it's helpful to convert the `$ZodError` to a more useful format. Zod provides some utilities for this.
+Zod emphasizes _completeness_ and _correctness_ in its error reporting. In many cases, it's helpful to convert the `$ZodError` to a more useful format. Zod provides some utilities for this, and each one takes a failed `.safeParse()` result or a `$ZodError`.
 
 Consider this simple object schema.
 
@@ -28,7 +28,7 @@ const result = schema.safeParse({
   extraKey: 1234,
 });
 
-result.error!.issues;
+result.issues;
 [
   {
     expected: 'string',
@@ -58,7 +58,7 @@ To convert ("treeify") this error into a nested object, use `z.treeifyError()`.
 
 
 ```ts
-const tree = z.treeifyError(result.error);
+const tree = z.treeifyError(result);
 
 // =>
 {
@@ -95,7 +95,7 @@ tree.properties?.favoriteNumbers?.items?.[1]?.errors;
 The `z.prettifyError()` provides a human-readable string representation of the error.
 
 ```ts
-const pretty = z.prettifyError(result.error);
+const pretty = z.prettifyError(result);
 ```
 
 This returns the following string:
@@ -121,7 +121,7 @@ This returns the following string:
     To convert the error into a nested object:
 
      ```ts
-    const formatted = z.formatError(result.error);
+    const formatted = z.formatError(result);
 
     // returns:
     {
@@ -154,7 +154,7 @@ This returns the following string:
 While `z.treeifyError()` is useful for traversing a potentially complex nested structure, the majority of schemas are *flat*—just one level deep. In this case, use `z.flattenError()` to retrieve a clean, shallow error object.
 
 ```ts
-const flattened = z.flattenError(result.error);
+const flattened = z.flattenError(result);
 // { errors: string[], properties: { [key: string]: string[] } }
 
 {
