@@ -1898,10 +1898,9 @@ test("runtime validate preserves contexts, getters, errors, and regex state", ()
     expect(z.validate(customError, "invalid")).toBe(false);
     expect(errorReads).toBe(0);
     const result = customError.safeParse("invalid");
-    expect(errorReads).toBe(0);
-    if (result.success) expect.unreachable();
-    expect(result.error.issues[0]?.message).toBe("custom");
     expect(errorReads).toBeGreaterThan(0);
+    if (result.success) expect.unreachable();
+    expect(result.issues[0]?.message).toBe("custom");
 
     const pattern = /^a$/g;
     const cloned = source.clone({ ...source._zod.def, pattern });

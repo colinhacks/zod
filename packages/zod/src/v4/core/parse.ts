@@ -27,7 +27,7 @@ export const _parse: (_Err: $ZodErrorClass) => $Parse = (_Err) => {
       throw new core.$ZodAsyncError();
     }
     if (result.issues.length) {
-      const e = new (_params?.Err ?? _Err)(result.issues.map((iss) => util.finalizeIssue(iss, ctx, core.config())));
+      const e = new (_params?.Err ?? _Err)(finalizeIssues(result.issues, ctx));
       util.captureStackTrace(e, _params?.callee ?? fn);
       throw e;
     }
@@ -51,7 +51,7 @@ export const _parseAsync: (_Err: $ZodErrorClass) => $ParseAsync = (_Err) => {
     let result = schema._zod.run({ value, issues: [] }, ctx);
     if (result instanceof Promise) result = await result;
     if (result.issues.length) {
-      const e = new (params?.Err ?? _Err)(result.issues.map((iss) => util.finalizeIssue(iss, ctx, core.config())));
+      const e = new (params?.Err ?? _Err)(finalizeIssues(result.issues, ctx));
       util.captureStackTrace(e, params?.callee ?? fn);
       throw e;
     }
@@ -68,38 +68,50 @@ export type $SafeParse = <T extends schemas.$ZodType>(
   _ctx?: schemas.ParseContext<errors.$ZodIssue>
 ) => util.SafeParseResult<core.output<T>>;
 
-export const _safeParse: (_Err: $ZodErrorClass) => $SafeParse = (_Err) => (schema, value, _ctx) => {
-  const ctx: schemas.ParseContextInternal = _ctx ? { ..._ctx, async: false } : { async: false };
-  const result = schema._zod.run({ value, issues: [] }, ctx);
-  if (result instanceof Promise) {
-    throw new core.$ZodAsyncError();
-  }
-
-  return result.issues.length ? failure(_Err, result.issues, ctx) : ({ success: true, data: result.value } as any);
+export const _safeParse: (_Err: $ZodErrorClass) => $SafeParse = (_Err) => {
+  const failure = failureFactory(_Err);
+  return (schema, value, _ctx) => {
+    const ctx: schemas.ParseContextInternal = _ctx ? { ..._ctx, async: false } : { async: false };
+    const result = schema._zod.run({ value, issues: [] }, ctx);
+    if (result instanceof Promise) {
+      throw new core.$ZodAsyncError();
+    }
+    return result.issues.length
+      ? failure(finalizeIssues(result.issues, ctx))
+      : ({ success: true, data: result.value } as any);
+  };
 };
 export const safeParse: $SafeParse = /* @__PURE__*/ _safeParse(errors.$ZodRealError);
 
-// the error is built on the first read of `error`: finalizing the issues and constructing the instance is most of a failing parse, and a caller that only branches on `success` never pays it. a getter in the literal keeps this small; the alternative, one shared accessor descriptor plus a hidden state slot, reads ~15% faster but costs ~75 B gzipped in every bundle
-function failure(Err: $ZodErrorClass, issues: errors.$ZodRawIssue[], ctx: schemas.ParseContextInternal): any {
-  let error: errors.$ZodError | undefined;
-  return {
-    success: false,
-    get error() {
-      if (!error) {
-        error = new Err(issues.map((iss) => util.finalizeIssue(iss, ctx, core.config())));
-        // finalizeIssue drops `input`, so the built error holds nothing; keeping the raw issues past this point pins the parsed value for the life of the result
-        issues = undefined as any;
-        ctx = undefined as any;
-      }
+// own `success` and a lazy `error`, as before, plus a non-enumerable `issues`; the accessor is shared and installed with defineProperty, since one in a literal gave every result its own map, which v8 allocates in old space, and cost 200 ns to 1.4 µs on every failing parse
+const _issuesDesc: PropertyDescriptor = { value: undefined, writable: true, configurable: true };
+function failureFactory(Err: $ZodErrorClass): (issues: errors.$ZodIssue[]) => any {
+  const errorDesc: PropertyDescriptor = {
+    enumerable: true,
+    configurable: true,
+    get(this: { issues: errors.$ZodIssue[]; error: errors.$ZodError }) {
+      const error = new Err(this.issues);
+      this.error = error;
       return error;
     },
-    set error(e: errors.$ZodError) {
-      error = e;
-      // a replacement makes the getter's branch unreachable, so the captures have to go here too
-      issues = undefined as any;
-      ctx = undefined as any;
+    set(this: object, value: errors.$ZodError) {
+      Object.defineProperty(this, "error", { value, writable: true, enumerable: true, configurable: true });
     },
   };
+  return (issues) => {
+    const result = { success: false };
+    Object.defineProperty(result, "error", errorDesc);
+    _issuesDesc.value = issues;
+    Object.defineProperty(result, "issues", _issuesDesc);
+    // a retained `value` pins the last result's issues
+    _issuesDesc.value = undefined;
+    return result;
+  };
+}
+
+function finalizeIssues(issues: errors.$ZodRawIssue[], ctx: schemas.ParseContextInternal): errors.$ZodIssue[] {
+  const config = core.config();
+  return issues.map((iss) => util.finalizeIssue(iss, ctx, config));
 }
 
 export type $SafeParseAsync = <T extends schemas.$ZodType>(
@@ -108,12 +120,16 @@ export type $SafeParseAsync = <T extends schemas.$ZodType>(
   _ctx?: schemas.ParseContext<errors.$ZodIssue>
 ) => Promise<util.SafeParseResult<core.output<T>>>;
 
-export const _safeParseAsync: (_Err: $ZodErrorClass) => $SafeParseAsync = (_Err) => async (schema, value, _ctx) => {
-  const ctx: schemas.ParseContextInternal = _ctx ? { ..._ctx, async: true } : { async: true };
-  let result = schema._zod.run({ value, issues: [] }, ctx);
-  if (result instanceof Promise) result = await result;
-
-  return result.issues.length ? failure(_Err, result.issues, ctx) : ({ success: true, data: result.value } as any);
+export const _safeParseAsync: (_Err: $ZodErrorClass) => $SafeParseAsync = (_Err) => {
+  const failure = failureFactory(_Err);
+  return async (schema, value, _ctx) => {
+    const ctx: schemas.ParseContextInternal = _ctx ? { ..._ctx, async: true } : { async: true };
+    let result = schema._zod.run({ value, issues: [] }, ctx);
+    if (result instanceof Promise) result = await result;
+    return result.issues.length
+      ? failure(finalizeIssues(result.issues, ctx))
+      : ({ success: true, data: result.value } as any);
+  };
 };
 
 export const safeParseAsync: $SafeParseAsync = /* @__PURE__*/ _safeParseAsync(errors.$ZodRealError);
@@ -264,9 +280,12 @@ export type $SafeEncode = <T extends schemas.$ZodType>(
   _ctx?: schemas.ParseContext<errors.$ZodIssue>
 ) => util.SafeParseResult<core.input<T>>;
 
-export const _safeEncode: (_Err: $ZodErrorClass) => $SafeEncode = (_Err) => (schema, value, _ctx) => {
-  const ctx = _ctx ? { ..._ctx, direction: "backward" as const } : { direction: "backward" as const };
-  return _safeParse(_Err)(schema, value, ctx as any) as any;
+export const _safeEncode: (_Err: $ZodErrorClass) => $SafeEncode = (_Err) => {
+  const safeParse = _safeParse(_Err);
+  return (schema, value, _ctx) => {
+    const ctx = _ctx ? { ..._ctx, direction: "backward" as const } : { direction: "backward" as const };
+    return safeParse(schema, value, ctx as any) as any;
+  };
 };
 
 export const safeEncode: $SafeEncode = /* @__PURE__*/ _safeEncode(errors.$ZodRealError);
@@ -277,9 +296,7 @@ export type $SafeDecode = <T extends schemas.$ZodType>(
   _ctx?: schemas.ParseContext<errors.$ZodIssue>
 ) => util.SafeParseResult<core.output<T>>;
 
-export const _safeDecode: (_Err: $ZodErrorClass) => $SafeDecode = (_Err) => (schema, value, _ctx) => {
-  return _safeParse(_Err)(schema, value, _ctx);
-};
+export const _safeDecode: (_Err: $ZodErrorClass) => $SafeDecode = (_Err) => _safeParse(_Err);
 
 export const safeDecode: $SafeDecode = /* @__PURE__*/ _safeDecode(errors.$ZodRealError);
 
@@ -289,9 +306,12 @@ export type $SafeEncodeAsync = <T extends schemas.$ZodType>(
   _ctx?: schemas.ParseContext<errors.$ZodIssue>
 ) => Promise<util.SafeParseResult<core.input<T>>>;
 
-export const _safeEncodeAsync: (_Err: $ZodErrorClass) => $SafeEncodeAsync = (_Err) => async (schema, value, _ctx) => {
-  const ctx = _ctx ? { ..._ctx, direction: "backward" as const } : { direction: "backward" as const };
-  return _safeParseAsync(_Err)(schema, value, ctx as any) as any;
+export const _safeEncodeAsync: (_Err: $ZodErrorClass) => $SafeEncodeAsync = (_Err) => {
+  const safeParseAsync = _safeParseAsync(_Err);
+  return async (schema, value, _ctx) => {
+    const ctx = _ctx ? { ..._ctx, direction: "backward" as const } : { direction: "backward" as const };
+    return safeParseAsync(schema, value, ctx as any) as any;
+  };
 };
 
 export const safeEncodeAsync: $SafeEncodeAsync = /* @__PURE__*/ _safeEncodeAsync(errors.$ZodRealError);
@@ -302,8 +322,6 @@ export type $SafeDecodeAsync = <T extends schemas.$ZodType>(
   _ctx?: schemas.ParseContext<errors.$ZodIssue>
 ) => Promise<util.SafeParseResult<core.output<T>>>;
 
-export const _safeDecodeAsync: (_Err: $ZodErrorClass) => $SafeDecodeAsync = (_Err) => async (schema, value, _ctx) => {
-  return _safeParseAsync(_Err)(schema, value, _ctx);
-};
+export const _safeDecodeAsync: (_Err: $ZodErrorClass) => $SafeDecodeAsync = (_Err) => _safeParseAsync(_Err);
 
 export const safeDecodeAsync: $SafeDecodeAsync = /* @__PURE__*/ _safeDecodeAsync(errors.$ZodRealError);
