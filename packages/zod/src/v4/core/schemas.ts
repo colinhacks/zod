@@ -2893,12 +2893,14 @@ export const $ZodIntersection: core.$constructor<$ZodIntersection> = /*@__PURE__
   }
 );
 
+// each left output node's merged output, kept as [right node, output] until a second right node meets it
+type MergedPairs = Map<object, [object, object] | Map<object, object>>;
+
 export function mergeValues(
   a: any,
   b: any,
-  // the pairs open above and their outputs as triples up to `depth`, made once a shared key holds objects
-  open?: unknown[],
-  depth = 0
+  // made once a shared key holds objects, so a pair reached again, around a cycle or through a repeated pair of nodes, reuses its output
+  seen?: MergedPairs
 ): { valid: true; data: any } | { valid: false; mergeErrorPath: (string | number)[] } {
   if (a === b) {
     return { valid: true, data: a };
@@ -2910,24 +2912,28 @@ export function mergeValues(
   if (!isObj && (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)) {
     return { valid: false, mergeErrorPath: [] };
   }
-  // a pair already open is a cycle, closed by its output in progress
-  if (open)
-    for (let i = 0; i < depth; i += 3)
-      if (open[i] === a && open[i + 1] === b) return { valid: true, data: open[i + 2] };
+  const row = seen?.get(a);
+  const prev = row instanceof Map ? row.get(b) : row?.[0] === b ? row[1] : undefined;
+  if (prev) return { valid: true, data: prev };
   const merged: any = isObj ? { ...a, ...b } : [];
-  if (open) {
-    open[depth] = a;
-    open[depth + 1] = b;
-    open[depth + 2] = merged;
+  if (seen) {
+    if (!row) seen.set(a, [b, merged]);
+    else if (row instanceof Map) row.set(b, merged);
+    else seen.set(a, new Map([row, [b, merged]]));
   }
   if (isObj && Object.prototype.hasOwnProperty.call(merged, "__proto__")) delete merged.__proto__;
 
-  for (const key of (isObj ? Object.keys(a) : (a as any[]).keys()) as Iterable<any>) {
+  // an array is walked by index, never through a `keys` it may carry
+  const keys = isObj ? Object.keys(a) : undefined;
+  const length = keys ? keys.length : (a as unknown[]).length;
+  for (let i = 0; i < length; i++) {
+    const key: string | number = keys ? keys[i]! : i;
     // own and enumerable is exactly membership in `Object.keys(b)`, without a scan per key
-    if (isObj && (key === "__proto__" || !Object.prototype.propertyIsEnumerable.call(b, key))) continue;
-    const x = a[key];
-    if (!open && x !== b[key] && x !== null && typeof x === "object") open = [a, b, merged];
-    const sharedValue = mergeValues(x, b[key], open, depth + 3);
+    if (keys && (key === "__proto__" || !Object.prototype.propertyIsEnumerable.call(b, key))) continue;
+    const x = (a as any)[key];
+    const y = (b as any)[key];
+    if (!seen && x !== y && x !== null && typeof x === "object") seen = new Map([[a, [b, merged]]]);
+    const sharedValue = mergeValues(x, y, seen);
     if (!sharedValue.valid) {
       return {
         valid: false,
