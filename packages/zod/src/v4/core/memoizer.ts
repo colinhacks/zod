@@ -48,19 +48,18 @@ function isRef(value: unknown): value is object {
   return value !== null && typeof value === "object";
 }
 
-// the issue a copy was made from, so a union can tell one child's result handed to every option from failures that only look alike
-const ORIGIN = Symbol();
-const origin = (iss: any): object => iss[ORIGIN] ?? iss;
+// the issue each copy was made from, so a union can tell one child's result handed to every option from failures that only look alike; a side table, since issues can be user objects
+const origins: WeakMap<object, object> = /*@__PURE__*/ new WeakMap();
+const origin = (iss: object): object => origins.get(iss) ?? iss;
 
 // the issues from `start` on (an encode runs a node's own checks first), each by reference beside its path length since receivers only prepend, or copied while pathless; with none and `live` set, the payload's own list, which its checks fill later
 function record(issues: errors.$ZodRawIssue[], start: number, live: unknown): unknown[] {
   if (issues.length <= start) return live ? issues : NO_ISSUES;
   const out: unknown[] = [];
   for (let i = start; i < issues.length; i++) {
-    const iss = issues[i] as any;
-    // stamped once here, so every copy `replay` spreads carries it
+    const iss = issues[i]!;
     const kept = iss.path ? iss : { ...iss };
-    kept[ORIGIN] ??= iss;
+    if (kept !== iss) origins.set(kept, origin(iss));
     out.push(kept, iss.path ? iss.path.length : 0);
   }
   return out;
@@ -70,83 +69,87 @@ function record(issues: errors.$ZodRawIssue[], start: number, live: unknown): un
 function replay(rec: unknown[], into: errors.$ZodRawIssue[]): void {
   for (let i = 0; i < rec.length && typeof rec[i + 1] === "number"; i += 2) {
     const iss = rec[i] as errors.$ZodRawIssue;
-    into.push(iss.path ? { ...iss, path: iss.path.slice(iss.path.length - (rec[i + 1] as number)) } : { ...iss });
+    const copy = iss.path ? { ...iss, path: iss.path.slice(iss.path.length - (rec[i + 1] as number)) } : { ...iss };
+    origins.set(copy, origin(iss));
+    into.push(copy);
   }
 }
 
-// each option's raw issues, kept on a recursive union's issue until its public issues are built
-const LISTS = Symbol();
+// a recursive union's issue: each option's raw issues, and the finalized lists as the union built them
+const unions: WeakMap<object, [errors.$ZodRawIssue[][], errors.$ZodIssue[][]]> = /*@__PURE__*/ new WeakMap();
 const keepsLists: WeakMap<object, boolean> = /*@__PURE__*/ new WeakMap();
 
-// one child's failure in two options, at one path: copies of one issue, or one union run twice on one input with every option's issues matching; no user value is compared except by identity
-function sameFailure(a: any, b: any): boolean {
+// one child's failure in two options, at one path and with one message: copies of one issue, or one union run twice on one input with every option's issues matching; no user value is compared except by identity
+function sameFailure(a: any, fa: errors.$ZodIssue, b: any, fb: errors.$ZodIssue): boolean {
   const p = a.path;
   const q = b.path;
-  if (p?.length !== q?.length) return false;
+  if (fa.message !== fb.message || p?.length !== q?.length) return false;
   for (let i = 0; i < p?.length; i++) if (p[i] !== q[i]) return false;
   if (origin(a) === origin(b)) return true;
-  const x = a[LISTS];
-  const y = b[LISTS];
-  if (!x || !y || a.inst !== b.inst || a.input !== b.input || x.length !== y.length) return false;
-  for (let o = 0; o < x.length; o++) {
-    if (x[o].length !== y[o].length) return false;
-    for (let j = 0; j < x[o].length; j++) if (!sameFailure(x[o][j], y[o][j])) return false;
+  const x = unions.get(origin(a));
+  const y = unions.get(origin(b));
+  if (!x || !y || a.inst !== b.inst || a.input !== b.input || x[0].length !== y[0].length) return false;
+  for (let o = 0; o < x[0].length; o++) {
+    if (x[0][o]!.length !== y[0][o]!.length) return false;
+    for (let j = 0; j < x[0][o]!.length; j++) {
+      if (!sameFailure(x[0][o]![j], x[1][o]![j]!, y[0][o]![j], y[1][o]![j]!)) return false;
+    }
   }
   return true;
 }
 
-const keyOf = (iss: any): unknown => (iss[LISTS] ? iss.inst : origin(iss));
+const keyOf = (iss: any): unknown => (unions.has(origin(iss)) ? iss.inst : origin(iss));
 
-// a union's public issue, with the issues every option reports moved out of its lists to follow it once, under its path; `f` is the finalized issue, whose lists match the raw ones entry for entry
-function projectUnion(r: any, f: any, prefix: PropertyKey[] | undefined, out: errors.$ZodIssue[]): void {
-  const lists: errors.$ZodRawIssue[][] = r[LISTS];
+// a union's public issue, with the issues every option reports moved out of its lists to follow it once, under its path; everything else is left as the same objects
+function projectUnion(r: object, f: any, prefix: PropertyKey[] | undefined, out: errors.$ZodIssue[]): void {
+  const [lists, fins] = unions.get(origin(r))!;
   const errs: errors.$ZodIssue[][] = f.errors;
-  // each other option's entries by the union or origin behind them, built on first use and reversed so the next one pops off the end; only that one is tried, so matching stays linear
-  const queues: Map<unknown, number[]>[] = [];
-  const queue = (o: number, key: unknown) => {
-    let map = queues[o];
-    if (!map) {
-      map = queues[o] = new Map();
-      for (let j = lists[o]!.length; j--; ) {
-        const k = keyOf(lists[o]![j]);
-        const q = map.get(k);
-        if (q) q.push(j);
-        else map.set(k, [j]);
-      }
-    }
-    return map.get(key);
-  };
+  const path = prefix ? prefix.concat(f.path) : f.path;
   const taken: Set<number>[] = [];
   const shared: number[] = [];
-  next: for (let i = 0; lists.length > 1 && i < lists[0]!.length; i++) {
-    const iss = lists[0]![i];
-    const key = keyOf(iss);
-    for (let o = 1; o < lists.length; o++) {
-      const q = queue(o, key);
-      const j = q?.[q.length - 1];
-      if (j === undefined || !sameFailure(iss, lists[o]![j])) continue next;
+  // only lists still as the union built them, since a callback may have reordered or replaced them
+  if (
+    errs.length === fins.length &&
+    fins.every((list, o) => errs[o]!.length === list.length && list.every((g, j) => errs[o]![j] === g))
+  ) {
+    // each other option's entries by the union or origin behind them, built on first use and reversed so the next one pops off the end; only that one is tried, so matching stays linear
+    const queues: Map<unknown, number[]>[] = [];
+    const queue = (o: number, key: unknown) => {
+      let map = queues[o];
+      if (!map) {
+        map = queues[o] = new Map();
+        for (let j = lists[o]!.length; j--; ) {
+          const k = keyOf(lists[o]![j]);
+          const q = map.get(k);
+          if (q) q.push(j);
+          else map.set(k, [j]);
+        }
+      }
+      return map.get(key);
+    };
+    next: for (let i = 0; lists.length > 1 && i < lists[0]!.length; i++) {
+      const key = keyOf(lists[0]![i]);
+      for (let o = 1; o < lists.length; o++) {
+        const q = queue(o, key);
+        const j = q?.[q.length - 1];
+        if (j === undefined || !sameFailure(lists[0]![i], errs[0]![i]!, lists[o]![j], errs[o]![j]!)) continue next;
+      }
+      for (let o = 0; o < lists.length; o++) {
+        taken[o] ??= new Set();
+        taken[o].add(o ? queue(o, key)!.pop()! : i);
+      }
+      shared.push(i);
     }
-    for (let o = 0; o < lists.length; o++) {
-      taken[o] ??= new Set();
-      taken[o].add(o ? queue(o, key)!.pop()! : i);
-    }
-    shared.push(i);
   }
-  const path = prefix ? prefix.concat(f.path) : f.path;
-  const pruned = errs.map((list, o) => {
-    const kept: errors.$ZodIssue[] = [];
-    for (let j = 0; j < list.length; j++) {
-      if (taken[o]?.has(j)) continue;
-      if ((lists[o]![j] as any)[LISTS]) projectUnion(lists[o]![j], list[j], undefined, kept);
-      else kept.push(list[j]!);
-    }
-    return kept;
-  });
-  out.push({ ...f, path, errors: pruned });
+  out.push(
+    shared.length || prefix
+      ? { ...f, path, errors: shared.length ? errs.map((list, o) => list.filter((_, j) => !taken[o]!.has(j))) : errs }
+      : f
+  );
   for (const i of shared) {
-    const e = lists[0]![i];
+    const e = lists[0]![i]!;
     const g = errs[0]![i]!;
-    if ((e as any)[LISTS]) projectUnion(e, g, path, out);
+    if (unions.has(origin(e))) projectUnion(e, g, path, out);
     else out.push({ ...g, path: path.concat(g.path) });
   }
 }
@@ -402,14 +405,18 @@ const memo: $ZodMemoizer = {
       keep = isRecursive(inst, new Set(), false) !== NONE;
       keepsLists.set(inst, keep);
     }
-    if (keep) (issue as any)[LISTS] = results.map((result) => result.issues);
+    if (keep)
+      unions.set(issue, [
+        results.map((result) => result.issues),
+        (issue as any).errors.map((list: errors.$ZodIssue[]) => list.slice()),
+      ]);
   },
 
   project(raw, final) {
     let out: errors.$ZodIssue[] | undefined;
     for (let i = 0; i < raw.length; i++) {
       // the code first, since reading a property most issues lack is slow
-      if (raw[i]!.code === "invalid_union" && (raw[i] as any)[LISTS]) {
+      if (raw[i]!.code === "invalid_union" && unions.has(raw[i]!)) {
         out ??= final.slice(0, i);
         projectUnion(raw[i], final[i], undefined, out);
       } else out?.push(final[i]!);

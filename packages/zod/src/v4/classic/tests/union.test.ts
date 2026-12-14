@@ -408,6 +408,46 @@ test("a recursive union reports the child every option re-parses once, beside it
     V.safeParse({ k: "c", l: leaf, r: leaf }).error!.issues.map((iss: any) => iss.errors.map((o: any) => o.length))
   ).toEqual([[2, 2]]);
 
+  // an option without the child shares nothing, so the error keeps the same objects as before rather than copying each subtree
+  const N: any = z.union([...U.options, z.null()]);
+  const unions = new Set();
+  const visit = (iss: any) => {
+    if (unions.has(iss)) return;
+    unions.add(iss);
+    for (const list of iss.errors) for (const e of list) if (e.code === "invalid_union") visit(e);
+  };
+  visit(N.safeParse(input).error!.issues[0]);
+  expect(unions.size).toBe(4 * 40 - 1);
+
+  // a callback that reorders a union's lists, a message that differs per option, and a sealed issue a check pushes all leave the report as before
+  const reorder = z.union(U.options, { error: (iss) => (iss.errors[0]!.reverse()[0] as any).message });
+  expect(reorder.safeParse(child).error!.issues).toHaveLength(1);
+  const Leaf: any = z.object({
+    x: z.string(),
+    get next() {
+      return Leaf.optional();
+    },
+  });
+  const branch = (msg: string) =>
+    z.object({ data: Leaf }).refine(() => true, {
+      when: (c) => {
+        (c.issues[0] as any).message = msg;
+        return true;
+      },
+    });
+  expect(z.union([branch("left"), branch("right")]).safeParse({ data: { x: 0 } }).error!.issues[0]).toMatchObject({
+    errors: [[{ message: "left" }], [{ message: "right" }]],
+  });
+  const sealed = Object.seal({ code: "custom" as const, input: "v", schema: undefined, path: [], message: "sealed" });
+  const S: any = z.object({
+    x: z.string().check((c) => void c.issues.push(sealed)),
+    get next() {
+      return S.optional();
+    },
+  });
+  expect(S.safeParse({ x: "v" }).error!.issues).toMatchObject([{ message: "sealed" }]);
+  expect(Object.getOwnPropertySymbols(sealed)).toEqual([]);
+
   // a union that can't be re-entered reports as before, even when its options fail alike
   const b = z.object({ x: z.string() });
   expect(z.union([b, b]).safeParse({ x: 1 }).error!.issues).toMatchObject([
