@@ -549,6 +549,59 @@ test("abortEarly does not leak into safeParse", () => {
   expect(schema.safeParse({ a: 1, b: 2, c: 3 }).error!.issues).toHaveLength(3);
 });
 
+test("a `when` check never runs on a value validate left unfinished", () => {
+  const abort = z.string().refine(() => false, { abort: true });
+  // each input fails before its last child, so the container stops early
+  const cases: [string, z.ZodType, unknown][] = [
+    ["object", z.object({ a: z.number(), b: z.string() }), { a: "x", b: "y" }],
+    ["missing key", z.object({ a: z.undefined(), b: z.string() }), { b: "y" }],
+    ["catchall", z.object({}).catchall(z.number()), { a: "x", b: 1 }],
+    ["array", z.array(z.number()), ["x", 1]],
+    ["tuple rest", z.tuple([z.string()], z.number()), ["a", "x", 1]],
+    ["tuple item", z.tuple([z.number()], z.string()), ["x", "a"]],
+    [
+      "map",
+      z.map(z.string(), z.number()),
+      new Map<string, unknown>([
+        ["a", "x"],
+        ["b", 1],
+      ]),
+    ],
+    ["set", z.set(z.number()), new Set(["x", 1])],
+    ["intersection", z.intersection(z.object({ a: z.number(), b: z.string() }), z.object({})), { a: "x", b: "y" }],
+    ["union option", z.union([z.object({ a: abort, b: z.string() }), z.number()]), { a: "x", b: "y" }],
+  ];
+  for (const [name, schema, input] of cases) {
+    for (const jitless of [false, true]) {
+      let runs = 0;
+      const checked = schema.refine(() => ++runs > 0, { when: () => true });
+      expect(z.validate(checked, input, { jitless }), name).toBe(false);
+      expect(runs, name).toBe(0);
+    }
+  }
+
+  // a repeat visit replays the first visit's unfinished value
+  const Tree: z.ZodType = z
+    .object({
+      a: z.number(),
+      b: z.string(),
+      get kids(): z.ZodType {
+        return z.record(z.string(), Tree);
+      },
+    })
+    .refine((v: any) => v.b.length > 0, { when: () => true });
+  const shared = { a: "x", b: "y", kids: {} };
+  expect(z.validate(Tree, { a: 1, b: "s", kids: { p: shared, q: shared } })).toBe(false);
+
+  // a record never stops, so its `when` check still runs and keeps the intersection from reconciling the key rejection away
+  const rec = z.intersection(
+    z.record(z.string().regex(/^a/), z.any()).refine(() => false, { when: () => true }),
+    z.record(z.string().regex(/^b/), z.any())
+  );
+  expect(rec.safeParse({ a1: 1, b1: 2 }).success).toBe(false);
+  expect(z.validate(rec, { a1: 1, b1: 2 })).toBe(false);
+});
+
 test("a callback after the first failure never runs, so validate answers where safeParse throws", () => {
   const boom = (): never => {
     throw new RangeError("boom");
