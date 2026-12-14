@@ -459,6 +459,25 @@ test("z.prettifyError", () => {
   `);
 });
 
+test("error formatters accept a failed safeParse result or any object with issues", () => {
+  const schema = z.object({ name: z.string(), tags: z.array(z.string()) });
+  const result = schema.safeParse({ name: 1, tags: [2] });
+  if (result.success) throw new Error();
+  const plain = { issues: result.issues };
+  const fns: Array<(source: any) => unknown> = [z.flattenError, z.formatError, z.treeifyError, z.prettifyError];
+  for (const fn of fns) {
+    expect(fn(result)).toEqual(fn(result.error));
+    expect(fn(plain)).toEqual(fn(result.error));
+  }
+  expectTypeOf(z.flattenError(result)).toEqualTypeOf(z.flattenError(result.error));
+  expectTypeOf(z.formatError(result)).toEqualTypeOf(z.formatError(result.error));
+  expectTypeOf(z.treeifyError(result)).toEqualTypeOf(z.treeifyError(result.error));
+  expectTypeOf(z.treeifyError(result).properties?.name).toEqualTypeOf<{ errors: string[] } | undefined>();
+  expectTypeOf(z.flattenError(plain).fieldErrors).toEqualTypeOf<{}>();
+  // @ts-expect-error a successful result carries no issues
+  void (() => z.flattenError(schema.safeParse({ name: "a", tags: [] })));
+});
+
 test("z.toDotPath", () => {
   expect(z.core.toDotPath(["a", "b", 0, "c"])).toMatchInlineSnapshot(`"a.b[0].c"`);
 
