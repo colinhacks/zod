@@ -1448,9 +1448,11 @@ test("union options that re-run one child report its issues as the first run did
     { code: "custom", path: ["child", "x"], message: "short" },
   ]);
 
-  const [{ errors }] = U.safeParse({ kind: "a", x: "q", child: { kind: "b", y: "no" } }).error!.issues as any;
-  expect(errors[1].at(-1)).toEqual(errors[0].at(-1));
-  expect(errors[0].at(-1).errors.map((o: any) => o.map((iss: any) => iss.path))).toEqual([[["kind"], ["x"]], [["y"]]]);
+  // both options re-run the child, so its issue is reported once, beside the union
+  const issues = U.safeParse({ kind: "a", x: "q", child: { kind: "b", y: "no" } }).error!.issues as any;
+  expect(issues.map((iss: any) => iss.path)).toEqual([[], ["child"]]);
+  expect(issues[0].errors.map((o: any) => o.map((iss: any) => iss.path))).toEqual([[["x"]], [["kind"], ["y"]]]);
+  expect(issues[1].errors.map((o: any) => o.map((iss: any) => iss.path))).toEqual([[["kind"], ["x"]], [["y"]]]);
 
   // an issue with no path yet stays without one, though the first visit's copy has gained one since
   const X: any = z.strictObject({
@@ -1469,7 +1471,7 @@ test("union options that re-run one child report its issues as the first run did
       },
     }
   );
-  expect(r.error!.issues.map((iss) => iss.path)).toEqual([["a"], ["b"]]);
+  expect(r.error!.issues.map((iss) => iss.path)).toEqual([["a"], ["b"], ["b"]]);
   expect(seen).toEqual([undefined, undefined, ["a"]]);
 });
 

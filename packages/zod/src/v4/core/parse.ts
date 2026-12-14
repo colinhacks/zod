@@ -27,7 +27,7 @@ export const _parse: (_Err: $ZodErrorClass) => $Parse = (_Err) => {
       throw new core.$ZodAsyncError();
     }
     if (result.issues.length) {
-      const e = new (_params?.Err ?? _Err)(finalizeIssues(result.issues, ctx));
+      const e = new (_params?.Err ?? _Err)(util.finalizeIssues(result.issues, ctx));
       util.captureStackTrace(e, _params?.callee ?? fn);
       throw e;
     }
@@ -51,7 +51,7 @@ export const _parseAsync: (_Err: $ZodErrorClass) => $ParseAsync = (_Err) => {
     let result = schema._zod.run({ value, issues: [] }, ctx);
     if (result instanceof Promise) result = await result;
     if (result.issues.length) {
-      const e = new (params?.Err ?? _Err)(finalizeIssues(result.issues, ctx));
+      const e = new (params?.Err ?? _Err)(util.finalizeIssues(result.issues, ctx));
       util.captureStackTrace(e, params?.callee ?? fn);
       throw e;
     }
@@ -77,7 +77,7 @@ export const _safeParse: (_Err: $ZodErrorClass) => $SafeParse = (_Err) => {
       throw new core.$ZodAsyncError();
     }
     return result.issues.length
-      ? failure(finalizeIssues(result.issues, ctx))
+      ? failure(util.finalizeIssues(result.issues, ctx))
       : ({ success: true, data: result.value } as any);
   };
 };
@@ -109,11 +109,6 @@ function failureFactory(Err: $ZodErrorClass): (issues: errors.$ZodIssue[]) => an
   };
 }
 
-function finalizeIssues(issues: errors.$ZodRawIssue[], ctx: schemas.ParseContextInternal): errors.$ZodIssue[] {
-  const config = core.config();
-  return issues.map((iss) => util.finalizeIssue(iss, ctx, config));
-}
-
 export type $SafeParseAsync = <T extends schemas.$ZodType>(
   schema: T,
   value: unknown,
@@ -127,7 +122,7 @@ export const _safeParseAsync: (_Err: $ZodErrorClass) => $SafeParseAsync = (_Err)
     let result = schema._zod.run({ value, issues: [] }, ctx);
     if (result instanceof Promise) result = await result;
     return result.issues.length
-      ? failure(finalizeIssues(result.issues, ctx))
+      ? failure(util.finalizeIssues(result.issues, ctx))
       : ({ success: true, data: result.value } as any);
   };
 };

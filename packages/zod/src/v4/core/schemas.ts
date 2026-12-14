@@ -39,6 +39,10 @@ export interface $ZodMemoizer {
   attach(inst: $ZodType): void;
   guard(inst: $ZodType): void;
   alloc<T extends object>(inst: $ZodType, payload: ParsePayload, empty: T, ctx: ParseContextInternal): T;
+  /** Notes each option's issues on a failing union's issue, for `project`. */
+  union?(inst: $ZodType, issue: errors.$ZodRawIssue, results: ParsePayload[]): void;
+  /** The public issues for a parse's finalized `final`, built from its `raw` ones. */
+  project?(raw: errors.$ZodRawIssue[], final: errors.$ZodIssue[]): errors.$ZodIssue[];
 }
 
 export interface ParsePayload<T = unknown> {
@@ -331,7 +335,7 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru
 /** The Standard Schema surface for `inst`. Shared so wrappers can extend it without forcing it. */
 // a Standard Schema result only reports issues, so a failure finalizes them straight off the raw payload: no ZodError, and no lazy result to read through
 const toStandardResult = (r: ParsePayload, ctx: ParseContextInternal) =>
-  r.issues.length ? { issues: r.issues.map((iss) => util.finalizeIssue(iss, ctx, core.config())) } : { value: r.value };
+  r.issues.length ? { issues: util.finalizeIssues(r.issues, ctx) } : { value: r.value };
 
 async function validateAsync(inst: $ZodType, value: unknown) {
   const ctx: ParseContextInternal = { async: true };
@@ -2459,15 +2463,19 @@ function handleUnionResults(results: ParsePayload[], final: ParsePayload, inst: 
     return matched[0];
   }
 
-  final.issues.push({
-    code: "invalid_union",
+  pushUnionIssue(results, final, inst, ctx);
+  return final;
+}
 
+function pushUnionIssue(results: ParsePayload[], final: ParsePayload, inst: $ZodUnion, ctx?: ParseContext): void {
+  const issue: errors.$ZodRawIssue = {
+    code: "invalid_union",
     input: final.value,
     inst,
     errors: results.map((result) => result.issues.map((iss) => util.finalizeIssue(iss, ctx, core.config()))),
-  });
-
-  return final;
+  };
+  core.globalConfig.memoizer?.union?.(inst, issue, results);
+  final.issues.push(issue);
 }
 
 export const $ZodUnion: core.$constructor<$ZodUnion> = /*@__PURE__*/ core.$constructor("$ZodUnion", (inst, def) => {
@@ -2551,12 +2559,7 @@ function handleExclusiveUnionResults(
 
   if (matches.length === 0) {
     // No matches - same as regular union
-    final.issues.push({
-      code: "invalid_union",
-      input: final.value,
-      inst,
-      errors: results.map((result) => result.issues.map((iss) => util.finalizeIssue(iss, ctx, core.config()))),
-    });
+    pushUnionIssue(results, final, inst, ctx);
   } else {
     // Multiple matches - exclusive union failure
     final.issues.push({

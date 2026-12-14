@@ -1052,6 +1052,12 @@ export function finalizeIssue(
   return full;
 }
 
+/** A parse's public issues: each finalized, then laid out by the memoizer, which reports an issue every option of a recursive union shares once. */
+export function finalizeIssues(issues: errors.$ZodRawIssue[], ctx: schemas.ParseContextInternal): errors.$ZodIssue[] {
+  const final = issues.map((iss) => finalizeIssue(iss, ctx, globalConfig));
+  return globalConfig.memoizer?.project?.(issues, final) ?? final;
+}
+
 export function getSizableOrigin(input: any): "set" | "map" | "file" | "unknown" {
   if (input instanceof Set) return "set";
   if (input instanceof Map) return "map";

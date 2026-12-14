@@ -71,6 +71,8 @@ const CEILINGS: Record<string, number> = {
   // factory check snapshots on the check-only properties base measure 4654 gzip bytes plus 28 headroom
   // Also carries the `message` stringify that skips the bigint replacer unless a bigint throws, about +10 bytes. Measured 4687 locally plus 18 headroom.
   "zod-mini-object": 4705,
+  // a union of two objects, without the memoizer: a union that keeps each option's issues for the memoizer's report pays only the call that hands them over. Measured 5069 locally plus 18 headroom.
+  "zod-mini-union": 5087,
 };
 
 /**

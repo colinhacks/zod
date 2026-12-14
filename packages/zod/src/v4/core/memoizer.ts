@@ -48,13 +48,20 @@ function isRef(value: unknown): value is object {
   return value !== null && typeof value === "object";
 }
 
+// the issue a copy was made from, so a union can tell one child's result handed to every option from failures that only look alike
+const ORIGIN = Symbol();
+const origin = (iss: any): object => iss[ORIGIN] ?? iss;
+
 // the issues from `start` on (an encode runs a node's own checks first), each by reference beside its path length since receivers only prepend, or copied while pathless; with none and `live` set, the payload's own list, which its checks fill later
 function record(issues: errors.$ZodRawIssue[], start: number, live: unknown): unknown[] {
   if (issues.length <= start) return live ? issues : NO_ISSUES;
   const out: unknown[] = [];
   for (let i = start; i < issues.length; i++) {
-    const iss = issues[i]!;
-    out.push(iss.path ? iss : { ...iss }, iss.path ? iss.path.length : 0);
+    const iss = issues[i] as any;
+    // stamped once here, so every copy `replay` spreads carries it
+    const kept = iss.path ? iss : { ...iss };
+    kept[ORIGIN] ??= iss;
+    out.push(kept, iss.path ? iss.path.length : 0);
   }
   return out;
 }
@@ -64,6 +71,83 @@ function replay(rec: unknown[], into: errors.$ZodRawIssue[]): void {
   for (let i = 0; i < rec.length && typeof rec[i + 1] === "number"; i += 2) {
     const iss = rec[i] as errors.$ZodRawIssue;
     into.push(iss.path ? { ...iss, path: iss.path.slice(iss.path.length - (rec[i + 1] as number)) } : { ...iss });
+  }
+}
+
+// each option's raw issues, kept on a recursive union's issue until its public issues are built
+const LISTS = Symbol();
+const keepsLists: WeakMap<object, boolean> = /*@__PURE__*/ new WeakMap();
+
+// one child's failure in two options, at one path: copies of one issue, or one union run twice on one input with every option's issues matching; no user value is compared except by identity
+function sameFailure(a: any, b: any): boolean {
+  const p = a.path;
+  const q = b.path;
+  if (p?.length !== q?.length) return false;
+  for (let i = 0; i < p?.length; i++) if (p[i] !== q[i]) return false;
+  if (origin(a) === origin(b)) return true;
+  const x = a[LISTS];
+  const y = b[LISTS];
+  if (!x || !y || a.inst !== b.inst || a.input !== b.input || x.length !== y.length) return false;
+  for (let o = 0; o < x.length; o++) {
+    if (x[o].length !== y[o].length) return false;
+    for (let j = 0; j < x[o].length; j++) if (!sameFailure(x[o][j], y[o][j])) return false;
+  }
+  return true;
+}
+
+const keyOf = (iss: any): unknown => (iss[LISTS] ? iss.inst : origin(iss));
+
+// a union's public issue, with the issues every option reports moved out of its lists to follow it once, under its path; `f` is the finalized issue, whose lists match the raw ones entry for entry
+function projectUnion(r: any, f: any, prefix: PropertyKey[] | undefined, out: errors.$ZodIssue[]): void {
+  const lists: errors.$ZodRawIssue[][] = r[LISTS];
+  const errs: errors.$ZodIssue[][] = f.errors;
+  // each other option's entries by the union or origin behind them, built on first use and reversed so the next one pops off the end; only that one is tried, so matching stays linear
+  const queues: Map<unknown, number[]>[] = [];
+  const queue = (o: number, key: unknown) => {
+    let map = queues[o];
+    if (!map) {
+      map = queues[o] = new Map();
+      for (let j = lists[o]!.length; j--; ) {
+        const k = keyOf(lists[o]![j]);
+        const q = map.get(k);
+        if (q) q.push(j);
+        else map.set(k, [j]);
+      }
+    }
+    return map.get(key);
+  };
+  const taken: Set<number>[] = [];
+  const shared: number[] = [];
+  next: for (let i = 0; lists.length > 1 && i < lists[0]!.length; i++) {
+    const iss = lists[0]![i];
+    const key = keyOf(iss);
+    for (let o = 1; o < lists.length; o++) {
+      const q = queue(o, key);
+      const j = q?.[q.length - 1];
+      if (j === undefined || !sameFailure(iss, lists[o]![j])) continue next;
+    }
+    for (let o = 0; o < lists.length; o++) {
+      taken[o] ??= new Set();
+      taken[o].add(o ? queue(o, key)!.pop()! : i);
+    }
+    shared.push(i);
+  }
+  const path = prefix ? prefix.concat(f.path) : f.path;
+  const pruned = errs.map((list, o) => {
+    const kept: errors.$ZodIssue[] = [];
+    for (let j = 0; j < list.length; j++) {
+      if (taken[o]?.has(j)) continue;
+      if ((lists[o]![j] as any)[LISTS]) projectUnion(lists[o]![j], list[j], undefined, kept);
+      else kept.push(list[j]!);
+    }
+    return kept;
+  });
+  out.push({ ...f, path, errors: pruned });
+  for (const i of shared) {
+    const e = lists[0]![i];
+    const g = errs[0]![i]!;
+    if ((e as any)[LISTS]) projectUnion(e, g, path, out);
+    else out.push({ ...g, path: path.concat(g.path) });
   }
 }
 
@@ -311,6 +395,28 @@ let handoff: WeakMap<object, Entry> | undefined;
 const open: Entry[] = [];
 
 const memo: $ZodMemoizer = {
+  union(inst, issue, results) {
+    let keep = keepsLists.get(inst);
+    if (keep === undefined) {
+      // only a union that can be re-entered gets one child's result handed to several options
+      keep = isRecursive(inst, new Set(), false) !== NONE;
+      keepsLists.set(inst, keep);
+    }
+    if (keep) (issue as any)[LISTS] = results.map((result) => result.issues);
+  },
+
+  project(raw, final) {
+    let out: errors.$ZodIssue[] | undefined;
+    for (let i = 0; i < raw.length; i++) {
+      // the code first, since reading a property most issues lack is slow
+      if (raw[i]!.code === "invalid_union" && (raw[i] as any)[LISTS]) {
+        out ??= final.slice(0, i);
+        projectUnion(raw[i], final[i], undefined, out);
+      } else out?.push(final[i]!);
+    }
+    return out ?? final;
+  },
+
   alloc(_inst, payload, empty) {
     const bucket = handoff;
     if (!bucket) return empty;

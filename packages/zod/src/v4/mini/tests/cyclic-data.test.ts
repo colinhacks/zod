@@ -95,3 +95,24 @@ test("leaves a transform that is not on the cycle alone", () => {
   expect(result.n).toBe(42);
   expect(result.self).toBe(result);
 });
+
+test("a recursive union reports a re-parsed child once only with the memoizer", () => {
+  const make = () => {
+    const U: any = z.union(
+      ["a", "b"].map((kind) =>
+        z.object({
+          kind: z.literal(kind),
+          get child() {
+            return z.optional(U);
+          },
+        })
+      ) as any
+    );
+    let input: any = { kind: "c" };
+    for (let i = 0; i < 8; i++) input = { kind: "c", child: input };
+    return z.safeParse(U, input).error!.issues.length;
+  };
+  expect(make()).toBe(1);
+  z.config({ memoizer: z.memoizer() });
+  expect(make()).toBe(9);
+});

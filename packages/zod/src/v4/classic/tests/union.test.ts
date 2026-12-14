@@ -356,3 +356,61 @@ test("z.discriminatedUnion with empty options constructs and rejects", () => {
     expect((obj.error.issues[0] as any).options).toEqual([]);
   }
 });
+
+test("a recursive union reports the child every option re-parses once, beside it", async () => {
+  const U: any = z.union(
+    ["a", "b"].map((kind) =>
+      z.object({
+        kind: z.literal(kind),
+        get child() {
+          return U.optional();
+        },
+      })
+    ) as any
+  );
+  let input: any = { kind: "c" };
+  for (let i = 0; i < 40; i++) input = { kind: "c", child: input };
+  for (const { error } of [U.safeParse(input), await U.safeParseAsync(input)]) {
+    expect(error.issues.map((iss: any) => iss.path.length)).toEqual(Array.from({ length: 41 }, (_, i) => i));
+    expect(error.issues[40].errors).toMatchObject([[{ path: ["kind"] }], [{ path: ["kind"] }]]);
+    expect(error.message.length).toBeLessThan(100_000);
+  }
+
+  // checks, catches and error maps still see every option's whole list
+  const child = { kind: "c", child: { kind: "c" } };
+  const full = (iss: any) => iss.errors.map((o: any) => o.map((i: any) => i.path.join("."))).join("|");
+  expect(z.union(U.options, { error: full }).safeParse(child).error!.issues[0]!.message).toBe("kind,child|kind,child");
+  expect(U.catch((c: any) => full(c.issues[0])).parse(child)).toBe("kind,child|kind,child");
+  const gated = U.refine(() => false, { when: (c: any) => c.issues[0].errors[0][1].path[0] === "child" });
+  expect(gated.safeParse(child).error!.issues.map((iss: any) => iss.code)).toEqual([
+    "invalid_union",
+    "invalid_union",
+    "custom",
+  ]);
+
+  // the same node under different keys in each option stays in both lists
+  const V: any = z.union([
+    z.object({
+      k: z.literal("a"),
+      get l() {
+        return V.optional();
+      },
+    }),
+    z.object({
+      k: z.literal("b"),
+      get r() {
+        return V.optional();
+      },
+    }),
+  ]);
+  const leaf = { k: "c" };
+  expect(
+    V.safeParse({ k: "c", l: leaf, r: leaf }).error!.issues.map((iss: any) => iss.errors.map((o: any) => o.length))
+  ).toEqual([[2, 2]]);
+
+  // a union that can't be re-entered reports as before, even when its options fail alike
+  const b = z.object({ x: z.string() });
+  expect(z.union([b, b]).safeParse({ x: 1 }).error!.issues).toMatchObject([
+    { code: "invalid_union", errors: [[{ path: ["x"] }], [{ path: ["x"] }]] },
+  ]);
+});
