@@ -458,3 +458,50 @@ function checkSeed(seed: number): void {
     expect(() => compileFn(g.schema), `${g.desc}: compile refused`).not.toThrow();
   }
 }
+
+test("validate agrees with safeParse on random schemas", async () => {
+  const failures: string[] = [];
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    try {
+      await checkValidate(seed);
+    } catch (err) {
+      failures.push((err as Error).message.split("\n")[0]!);
+    }
+  }
+  expect(failures).toEqual([]);
+});
+
+async function checkValidate(seed: number): Promise<void> {
+  const c: Ctx = { rand: mulberry32(seed), calls: new Map(), nextCallback: 0 };
+  const g = gen(c, 3);
+  const compiled = compile(g.schema);
+  const corrupt = (n: number) => {
+    let v = g.valid();
+    for (let i = 0; i < n; i++) v = g.corrupt(v);
+    return v;
+  };
+  const inputs = [g.valid(), corrupt(1), corrupt(2), corrupt(3), corrupt(4), pick(c, JUNK)];
+  for (const input of inputs) {
+    const label = `seed ${seed} ${g.desc} input ${describe(input)}`;
+    c.calls.clear();
+    const full = attempt(() => g.schema.safeParse(input).success);
+    const fullCalls = new Map(c.calls);
+    const runs: [string, () => boolean][] = [
+      ["validate", () => z.validate(g.schema, input)],
+      ["compiled", () => z.validate(compiled, input)],
+    ];
+    for (const [name, run] of runs) {
+      c.calls.clear();
+      const v = attempt(run);
+      // a callback past the first failure never runs, so validate can answer where safeParse throws, never the reverse
+      if (v.threw) expect(full.threw, `${label} ${name}: throw`).toBe(v.threw);
+      // validate runs a callback no more often than safeParse; the compiled fast pass may run it once more before the re-parse
+      const bound = name === "compiled" ? 2 : 1;
+      for (const [id, n] of c.calls) {
+        expect(n, `${label} ${name}: callback ${id}`).toBeLessThanOrEqual(bound * (fullCalls.get(id) ?? 0));
+      }
+      if (!full.threw) expect(v.value, `${label} ${name}: verdict`).toBe(full.value);
+    }
+    if (!full.threw) expect(await z.validateAsync(g.schema, input), `${label} async`).toBe(full.value);
+  }
+}

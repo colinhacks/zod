@@ -17,6 +17,8 @@ interface Entry {
   dep?: Entry | undefined;
   /** Its schema, set once something skips it and only if that has checks of its own. */
   inst?: $ZodType;
+  /** Set when the visit stopped early, so a replay hands on an unfinished value. */
+  stopped?: true;
 }
 
 /** A visit in an async parse, carried on the context because a continuation keeps the one it was given. */
@@ -91,6 +93,7 @@ function waitFor(hit: Entry, link: Link, up: Link | undefined, payload: ParsePay
   }
   return link.done!.then(() => {
     replay(hit.issues as unknown[], payload.issues);
+    if (hit.stopped) payload.stopped = true;
     return payload;
   });
 }
@@ -392,6 +395,7 @@ const memo: $ZodMemoizer = {
             if (typeof on?.issues === "number") skip(on.issues);
             if (on !== hit) {
               replay(issues as unknown[], payload.issues);
+              if (hit.stopped) payload.stopped = true;
             } else if (typeof issues !== "number" && !blockedOn((ctx as WithState)["~link"], issues as Link)) {
               // a concurrent visit holds the entry and may discard its issues, so reuse them only once it finishes
               return waitFor(hit, issues as Link, (ctx as WithState)["~link"], payload);
@@ -438,7 +442,10 @@ const memo: $ZodMemoizer = {
         // Both paths written out so the sync one allocates no closure. It runs once per node, and capturing here cost more than everything else combined.
         if (result instanceof Promise) {
           const done = result.then((r) => {
-            if (entry) entry.issues = record(r.issues, start, (entry.dep || entry.inst) && inst._zod.run !== wrapped);
+            if (entry) {
+              entry.issues = record(r.issues, start, (entry.dep || entry.inst) && inst._zod.run !== wrapped);
+              if (r.stopped) entry.stopped = true;
+            }
             return r;
           });
           if (entry && link) {
@@ -448,7 +455,10 @@ const memo: $ZodMemoizer = {
           return done;
         }
         // only an entry in a cycle needs to know how its checks went
-        if (entry) entry.issues = record(result.issues, start, (entry.dep || entry.inst) && inst._zod.run !== wrapped);
+        if (entry) {
+          entry.issues = record(result.issues, start, (entry.dep || entry.inst) && inst._zod.run !== wrapped);
+          if (result.stopped) entry.stopped = true;
+        }
         return result;
       };
 
