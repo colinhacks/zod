@@ -363,6 +363,8 @@ test("tuple fixed", () => {
 
 test("tuple with rest", () => {
   differential(z.tuple([z.string()], z.number()), [["a"], ["a", 1, 2], ["a", "x"], [1]]);
+  // a rest element lifts the length minimum, so a missing slot that accepts undefined passes
+  differential(z.tuple([z.string(), z.any()], z.string()), [["ok"], [], ["ok", 1, "x"], [1]]);
 });
 
 test("tuple with trailing optional", () => {

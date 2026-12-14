@@ -1743,11 +1743,8 @@ function generateTupleCheck(doc: Doc, ctx: CompileContext, schema: SomeType, acc
   const optinStart = getTupleOptStart(items, "optin");
   const optoutStart = getTupleOptStart(items, "optout");
 
-  // Length bounds
-  if (rest) {
-    // With rest: minimum length is the last required input slot
-    doc.write(`if (${accessor}.length < ${optinStart}) return INVALID;`);
-  } else {
+  // Length bounds. With a rest element the runtime has none and runs every fixed item, so a missing slot fails at its item or not at all.
+  if (!rest) {
     // No rest: input must be in [optinStart, items.length]
     doc.write(`if (${accessor}.length < ${optinStart} || ${accessor}.length > ${items.length}) return INVALID;`);
   }
@@ -2306,10 +2303,10 @@ function generateCustomCheck(doc: Doc, ctx: CompileContext, schema: SomeType, ac
 
 // Runtime helper for a compiled `catch`: runs the inner schema once and returns its value when it succeeded. Anything else — a failure the catch would handle, or an async inner — returns INVALID so the interpreter takes over.
 function runtimeCatch(innerSchema: SomeType, catchValue: () => unknown, value: unknown): unknown {
-  const result = (innerSchema._zod.run as (p: ParsePayload, c: ParseContextInternal) => any)(
-    { value, issues: [] },
-    {} as ParseContextInternal
-  );
+  // the compiled inner already ran and failed, so a nested compiled wrapper skips its fast path
+  const result = (innerSchema._zod.run as (p: ParsePayload, c: ParseContextInternal) => any)({ value, issues: [] }, {
+    [FALLBACK_FLAG]: true,
+  } as ParseContextInternal);
   if (result && typeof (result as Promise<unknown>).then === "function") return INVALID;
   const r = result as { value: unknown; issues: any[] };
   if (r.issues.length === 0) return r.value;
