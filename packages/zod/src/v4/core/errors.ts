@@ -319,9 +319,16 @@ function node<T>(obj: any, key: PropertyKey, make: () => T): T {
   return obj[key];
 }
 
-export function flattenError<T>(error: $ZodError<T>): _FlattenedError<T>;
-export function flattenError<T, U>(error: $ZodError<T>, mapper?: (issue: $ZodIssue) => U): _FlattenedError<T, U>;
-export function flattenError<T, U>(error: $ZodError<T>, mapper = (issue: $ZodIssue) => issue.message as U) {
+/** A `ZodError`, a failed `safeParse` result, or anything else carrying issues. */
+type _IssueSource<T> = {
+  readonly issues: readonly $ZodIssue[];
+  readonly _zod?: { output: T };
+  readonly error?: $ZodError<T>;
+};
+
+export function flattenError<T>(error: _IssueSource<T>): _FlattenedError<T>;
+export function flattenError<T, U>(error: _IssueSource<T>, mapper?: (issue: $ZodIssue) => U): _FlattenedError<T, U>;
+export function flattenError<T, U>(error: _IssueSource<T>, mapper = (issue: $ZodIssue) => issue.message as U) {
   const fieldErrors: Record<PropertyKey, any> = {};
   const formErrors: U[] = [];
   for (const sub of error.issues) {
@@ -346,11 +353,11 @@ export type $ZodFormattedError<T, U = string> = {
   _errors: U[];
 } & util.Flatten<_ZodFormattedError<T, U>>;
 
-export function formatError<T>(error: $ZodError<T>): $ZodFormattedError<T>;
-export function formatError<T, U>(error: $ZodError<T>, mapper?: (issue: $ZodIssue) => U): $ZodFormattedError<T, U>;
-export function formatError<T, U>(error: $ZodError<T>, mapper = (issue: $ZodIssue) => issue.message as U) {
+export function formatError<T>(error: _IssueSource<T>): $ZodFormattedError<T>;
+export function formatError<T, U>(error: _IssueSource<T>, mapper?: (issue: $ZodIssue) => U): $ZodFormattedError<T, U>;
+export function formatError<T, U>(error: _IssueSource<T>, mapper = (issue: $ZodIssue) => issue.message as U) {
   const fieldErrors: $ZodFormattedError<T> = { _errors: [] } as any;
-  const processError = (error: { issues: $ZodIssue[] }, path: PropertyKey[] = []) => {
+  const processError = (error: { readonly issues: readonly $ZodIssue[] }, path: PropertyKey[] = []) => {
     for (const issue of error.issues) {
       if (issue.code === "invalid_union" && issue.errors.length) {
         issue.errors.map((issues) => processError({ issues }, [...path, ...issue.path]));
@@ -418,11 +425,11 @@ export type $ZodErrorTree<T, U = string> = T extends util.Primitive
           }
         : { errors: U[] };
 
-export function treeifyError<T>(error: $ZodError<T>): $ZodErrorTree<T>;
-export function treeifyError<T, U>(error: $ZodError<T>, mapper?: (issue: $ZodIssue) => U): $ZodErrorTree<T, U>;
-export function treeifyError<T, U>(error: $ZodError<T>, mapper = (issue: $ZodIssue) => issue.message as U) {
+export function treeifyError<T>(error: _IssueSource<T>): $ZodErrorTree<T>;
+export function treeifyError<T, U>(error: _IssueSource<T>, mapper?: (issue: $ZodIssue) => U): $ZodErrorTree<T, U>;
+export function treeifyError<T, U>(error: _IssueSource<T>, mapper = (issue: $ZodIssue) => issue.message as U) {
   const result: $ZodErrorTree<T, U> = { errors: [] } as any;
-  const processError = (error: { issues: $ZodIssue[] }, path: PropertyKey[] = []) => {
+  const processError = (error: { readonly issues: readonly $ZodIssue[] }, path: PropertyKey[] = []) => {
     for (const issue of error.issues) {
       if (issue.code === "invalid_union" && issue.errors.length) {
         // regular union error
