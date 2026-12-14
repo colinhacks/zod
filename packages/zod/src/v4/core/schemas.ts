@@ -1261,6 +1261,7 @@ export const $ZodJWT: core.$constructor<$ZodJWT> = /*@__PURE__*/ core.$construct
 //////////////////////////////   ZodCustomStringFormat   //////////////////////////////
 
 export interface $ZodCustomStringFormatDef<Format extends string = string> extends $ZodStringFormatDef<Format> {
+  /** Derived from `pattern` when omitted. */
   fn: (val: string) => unknown;
 }
 
@@ -1277,6 +1278,7 @@ export const $ZodCustomStringFormat: core.$constructor<$ZodCustomStringFormat> =
   "$ZodCustomStringFormat",
   (inst, def): void => {
     $ZodStringFormat.init(inst, def);
+    def.fn ??= (val: string) => def.pattern!.test(val);
     inst._zod.check = (payload) => {
       if (def.fn(payload.value)) return;
 
