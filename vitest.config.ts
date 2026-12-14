@@ -32,7 +32,7 @@ export default defineConfig({
     ],
     watch: false,
     isolate: true,
-    setupFiles: [resolve(__dirname, "scripts/fail-on-console.ts")],
+    setupFiles: ["temporal-polyfill/global", resolve(__dirname, "scripts/fail-on-console.ts")],
     typecheck: {
       include: ["**/*.test.ts"],
       enabled: true,
