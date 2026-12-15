@@ -387,7 +387,7 @@ test("an operand that stops before finishing keeps its key rejection", async () 
     readonly: ["invalid_key invalid_key", "ok custom"],
     lazy: ["invalid_key invalid_key", "ok custom"],
     union: ["invalid_union invalid_union", "ok custom"],
-    "union, shared issue": ["invalid_key invalid_key", "unrecognized_keys custom"],
+    "union, shared issue": ["invalid_union invalid_union", "invalid_union invalid_union"],
     intersection: ["invalid_key invalid_key", "ok custom"],
   };
   const wrappers: Record<string, (s: z.ZodType<any>) => z.ZodType> = {
@@ -442,8 +442,8 @@ test("a union that adopts no option fails its intersection rather than merging t
     z.strictObject({ a: z.coerce.number(), y: z.string().optional() }),
   ]);
   const schema = z.intersection(options, z.object({ b: z.coerce.number() }));
-  expect(schema.safeParse({ a: "1", b: "2" })).toMatchObject({
-    success: false,
-    error: { issues: [{ code: "unrecognized_keys", keys: ["b"] }] },
-  });
+  const strict = { code: "unrecognized_keys", keys: ["b"] };
+  expect(schema.safeParse({ a: "1", b: "2" }).error?.issues).toMatchObject([
+    { code: "invalid_union", errors: [[strict], [strict]] },
+  ]);
 });
