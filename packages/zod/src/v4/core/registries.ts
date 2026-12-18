@@ -24,35 +24,47 @@ export type $replace<Meta, S extends $ZodType> = Meta extends $output
           : Meta;
 
 type MetadataType = object | undefined;
+
+function updateId<M extends MetadataType, S extends $ZodType>(reg: $ZodRegistry<M, S>, schema: S, id?: string) {
+  const prev = reg._ids?.get(schema);
+  if (prev !== id) {
+    if (prev !== undefined && reg._idmap.get(prev) === schema) reg._idmap.delete(prev);
+    if (id === undefined) reg._ids!.delete(schema);
+    else {
+      reg._ids ??= new WeakMap();
+      reg._ids.set(schema, id);
+    }
+  }
+  if (id !== undefined) reg._idmap.set(id, schema);
+}
+
 export class $ZodRegistry<Meta extends MetadataType = MetadataType, Schema extends $ZodType = $ZodType> {
   _meta!: Meta;
   _schema!: Schema;
   _map: WeakMap<Schema, $replace<Meta, Schema>> = new WeakMap();
   _idmap: Map<string, Schema> = new Map();
+  // the id at registration time, before the caller can mutate the metadata
+  _ids?: WeakMap<Schema, string> | undefined;
 
   add<S extends Schema>(
     schema: S,
     ..._meta: undefined extends Meta ? [$replace<Meta, S>?] : [$replace<Meta, S>]
   ): this {
     const meta: any = _meta[0];
-    this._map.set(schema, meta!);
-    if (meta && typeof meta === "object" && "id" in meta) {
-      this._idmap.set(meta.id!, schema);
-    }
-    return this as any;
+    updateId(this, schema, meta?.id);
+    this._map.set(schema, meta);
+    return this;
   }
 
   clear(): this {
     this._map = new WeakMap();
     this._idmap = new Map();
+    this._ids = undefined;
     return this;
   }
 
   remove(schema: Schema): this {
-    const meta: any = this._map.get(schema);
-    if (meta && typeof meta === "object" && "id" in meta) {
-      this._idmap.delete(meta.id!);
-    }
+    updateId(this, schema);
     this._map.delete(schema);
     return this;
   }
