@@ -51,7 +51,8 @@ export class $ZodRegistry<Meta extends MetadataType = MetadataType, Schema exten
     ..._meta: undefined extends Meta ? [$replace<Meta, S>?] : [$replace<Meta, S>]
   ): this {
     const meta: any = _meta[0];
-    updateId(this, schema, meta?.id);
+    const id = meta?.id;
+    updateId(this, schema, typeof id === "string" ? id : undefined);
     this._map.set(schema, meta);
     return this;
   }
