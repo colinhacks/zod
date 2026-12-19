@@ -541,6 +541,9 @@ export function validateURL(
   return parseURLObject(trimmed, def);
 }
 
+// curl and urllib read `http://a.com\@b.com` as host `b.com`, the URL parser as `a.com`
+const backslashInAuthority = /^[^:]*:[/\\\t\n\r]*[^/\\?#]*\\/;
+
 /** Parses a URL while preserving the non-normalizing HTTP guard. */
 export function parseURLObject(
   trimmed: string,
@@ -550,6 +553,7 @@ export function parseURLObject(
   if (!def.normalize && def.protocol?.source === regexes.httpProtocol.source && !/^https?:\/\//i.test(trimmed)) {
     return URL_BAD_FORMAT;
   }
+  if (!def.normalize && trimmed.includes("\\") && backslashInAuthority.test(trimmed)) return URL_BAD_FORMAT;
 
   try {
     if (typeof URL !== "undefined") {

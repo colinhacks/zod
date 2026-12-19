@@ -468,6 +468,25 @@ test("url returns the string the parser validated", () => {
   expect(z.url({ normalize: true }).parse("https://exa\nmple.com")).toBe("https://example.com/");
 });
 
+test("url rejects a backslash in the authority", () => {
+  // the URL parser reads `\` there as `/` and curl does not, so the returned string named an unchecked host
+  const url = z.url({ hostname: /^example\.com$/ });
+  for (const s of [
+    "http://example.com\\@127.0.0.1/",
+    "http:/\t/example.com\\@127.0.0.1/",
+    "http:\\\\127.0.0.1@example.com",
+  ]) {
+    expect(url.safeParse(s).success).toBe(false);
+  }
+  expect(z.httpUrl().safeParse("https://example.com\\@127.0.0.1").success).toBe(false);
+
+  // past the authority, and under normalize, every parser reads the same URL
+  expect(z.httpUrl().parse("https://example.com/?q=a\\b#c\\d")).toBe("https://example.com/?q=a\\b#c\\d");
+  expect(z.httpUrl({ normalize: true }).parse("http://example.com\\@127.0.0.1/")).toBe(
+    "http://example.com/@127.0.0.1/"
+  );
+});
+
 test("ipv6 and cidrv6 reject anything outside the address alphabet", () => {
   // `new URL("http://[...]")` parses an authority rather than an address, so a delimiter re-splits it and the parser validates something else entirely.
   expect(z.ipv6().safeParse("::@1\\").success).toBe(false); // used to validate against the host 0.0.0.1
