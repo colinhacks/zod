@@ -1347,9 +1347,9 @@ export function installLazyProp(inst: object, key: string, make: (self: any) => 
 /** Marks the thunk `_catch` synthesises for a constant catch value. `Function.length` cannot tell that thunk from a user callback — rest and defaulted parameters both report arity 0 — and a user callback reads `ctx.error`, whose issues only finalize correctly against the caller's per-parse error map. Provenance can say what arity cannot. A plain string key rather than `Symbol.for`, whose call at module scope no bundler can prove pure — the same shape that anchored `urlCanParse` into every build. */
 export const CONSTANT_CATCH = "~constantCatch";
 
-/** Wraps a constant catch value in a thunk tagged with {@link CONSTANT_CATCH}. */
+/** Wraps a constant catch value in a thunk tagged with {@link CONSTANT_CATCH} that shallow-clones it on every call. */
 export function constantCatch<T>(value: T): () => T {
-  const fn = () => value;
+  const fn = () => shallowClone(value);
   (fn as { [CONSTANT_CATCH]?: boolean })[CONSTANT_CATCH] = true;
   return fn;
 }

@@ -602,3 +602,20 @@ test("catch resolves the issues array on the async branch too", () => {
 
   return expect(inner.catch("FB2").safeParseAsync("abc")).resolves.toMatchObject({ success: true, data: "FB" });
 });
+
+test("a constant catch value is copied on every failed parse", () => {
+  const schema = z.object({
+    list: z.array(z.string()).catch(["a"]),
+    obj: z.object({ on: z.boolean() }).catch({ on: false }),
+    map: z.map(z.string(), z.number()).catch(new Map([["a", 1]])),
+    set: z.set(z.string()).catch(new Set(["a"])),
+  });
+  for (const s of [schema, z.compile(schema)]) {
+    const first = s.parse({});
+    first.list.push("b");
+    first.obj.on = true;
+    first.map.set("b", 2);
+    first.set.add("b");
+    expect(s.parse({})).toEqual({ list: ["a"], obj: { on: false }, map: new Map([["a", 1]]), set: new Set(["a"]) });
+  }
+});
