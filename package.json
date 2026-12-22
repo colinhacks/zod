@@ -1,7 +1,7 @@
 {
   "private": true,
   "type": "module",
-  "packageManager": "nub@0.8.3",
+  "packageManager": "nub@0.11.6",
   "workspaces": [
     "packages/*"
   ],
@@ -93,5 +93,8 @@
     "check:comments": "nub scripts/check-comments.ts",
     "check:lockstep": "nub scripts/check-lockstep.ts",
     "update:iso4217": "nub scripts/update-iso-4217.ts"
+  },
+  "allowScripts": {
+    "@biomejs/biome": false
   }
 }
