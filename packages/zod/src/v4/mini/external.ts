@@ -34,6 +34,8 @@ export {
   getDiscriminatedOption,
 } from "../core/index.js";
 export { toJSONSchema } from "../core/json-schema-processors.js";
+export { serialize } from "../core/serialize.js";
+export { deserialize } from "./deserialize.js";
 
 export * as locales from "../locales/index.js";
 /** A special constant with type `never` */

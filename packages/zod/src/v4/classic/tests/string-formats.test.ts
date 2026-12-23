@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 
 import * as z from "zod/v4";
@@ -106,6 +107,14 @@ test("z.stringFormat", () => {
   expect(b.def.pattern).toMatchInlineSnapshot(
     `/\\^\\(\\?:\\\\d\\{14,19\\}\\|\\\\d\\{4\\}\\(\\?: \\\\d\\{3,6\\}\\)\\{2,4\\}\\|\\\\d\\{4\\}\\(\\?:-\\\\d\\{3,6\\}\\)\\{2,4\\}\\)\\$/u`
   );
+});
+
+test("z.stringFormat with a RegExp from another realm", () => {
+  const foreign = runInNewContext("/^cat$/") as RegExp;
+  expect(foreign).not.toBeInstanceOf(RegExp);
+  const schema = z.stringFormat("animal", foreign);
+  expect(schema.safeParse("cat").success).toBe(true);
+  expect(schema.safeParse("dog").success).toBe(false);
 });
 
 test("z.hex", () => {
