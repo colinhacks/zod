@@ -11,7 +11,7 @@ In Zod, validation errors are surfaced as instances of the `z.core.$ZodError` cl
 
 > The `ZodError` class in the `zod` package is a subclass that implements some additional convenience methods.
 
-Instances of `$ZodError` contain an `.issues` array. Each issue contains a human-readable `message` and additional structured metadata about the issue.
+A failed `.safeParse()` result and a `$ZodError` both carry an `.issues` array. Each issue contains a human-readable `message` and additional structured metadata about the issue.
 
 
 <Tabs groupId="lib" items={["Zod", "Zod Mini"]}>
@@ -19,8 +19,8 @@ Instances of `$ZodError` contain an `.issues` array. Each issue contains a human
 ```ts
 import * as z from "zod";
 
-const result = z.string().safeParse(12); // { success: false, error: ZodError }
-result.error.issues;
+const result = z.string().safeParse(12);
+result.issues;
 // [
 //   {
 //     expected: 'string',
@@ -35,8 +35,8 @@ result.error.issues;
 ```ts
 import * as z from "zod/mini";
 
-const result = z.string().safeParse(12); // { success: false, error: z.core.$ZodError }
-result.error.issues;
+const result = z.string().safeParse(12);
+result.issues;
 // [
 //   {
 //     expected: 'string',
@@ -226,7 +226,7 @@ const result = schema.safeParse(12, {
   error: (iss) => "lower priority",
 });
 
-result.error.issues;
+result.issues;
 // [{ message: "highest priority", ... }]
 ```
 
@@ -344,7 +344,7 @@ With your own translation function, the `error` param is called during `.parse()
 
 ```ts
 z.string().min(5, { error: (iss) => t("too_short", iss) }); // at parse time
-result.error?.issues.map((iss) => t(iss.code, iss)); // at render time
+result.issues?.map((iss) => t(iss.code, iss)); // at render time
 ```
 
 ### Locales

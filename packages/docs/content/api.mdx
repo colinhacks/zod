@@ -2491,7 +2491,7 @@ const myString = z.string()
   
 
 const result = myString.safeParse("OH NO");
-result.error?.issues;
+result.issues;
 /* [
   { "code": "custom", "message": "Too short!" },
   { "code": "custom", "message": "Must be lowercase" }
@@ -2506,7 +2506,7 @@ const myString = z.string().check(
 );
 
 const result = z.safeParse(myString, "OH NO");
-result.error?.issues;
+result.issues;
 /* [
   { "code": "custom", "message": "Too short!" },
   { "code": "custom", "message": "Must be lowercase" }
@@ -2527,7 +2527,7 @@ const myString = z.string()
 
 
 const result = myString.safeParse("OH NO");
-result.error?.issues;
+result.issues;
 // => [{ "code": "custom", "message": "Too short!" }]
 ```
 </Tab>
@@ -2539,7 +2539,7 @@ const myString = z.string().check(
 );
 
 const result = z.safeParse(myString, "OH NO");
-result.error?.issues;
+result.issues;
 // [ { "code": "custom", "message": "Too short!" }]
 ```
 </Tab>
@@ -2585,7 +2585,7 @@ This will set the `path` parameter in the associated issue:
 <Tab value="Zod">
 ```ts
 const result = passwordForm.safeParse({ password: "asdf", confirm: "qwer" });
-result.error.issues;
+result.issues;
 /* [{
   "code": "custom",
   "path": [ "confirm" ],
@@ -2596,7 +2596,7 @@ result.error.issues;
 <Tab value="Zod Mini">
 ```ts
 const result = z.safeParse(passwordForm, { password: "asdf", confirm: "qwer" });
-result.error.issues;
+result.issues;
 /* [{
   "code": "custom",
   "path": [ "confirm" ],
