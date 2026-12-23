@@ -29,7 +29,7 @@ Key commands:
 
 ## Rules
 
-- Nub v0.8.3 and Node.js v24+ required; Nub provisions Node from `.nvmrc`
+- Nub v0.11.6 and Node.js v24+ required; Nub provisions Node from `.nvmrc`
 - ES modules are used throughout (`"type": "module"`)
 - All tests must be written in TypeScript - never use JavaScript
 - Use `play.ts` for quick experimentation; use proper tests for all permanent test cases
