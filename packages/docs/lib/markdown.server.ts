@@ -14,7 +14,9 @@ export async function pageMarkdown(page: SourcePage): Promise<string> {
 
 type Node = { type: string; value?: string; children?: Node[] };
 
-const flatten = (node: Node): string => node.children?.map(flatten).join("") ?? node.value ?? "";
+// a component's own tags are no part of its text
+const flatten = (node: Node): string =>
+  node.type === "html" ? "" : (node.children?.map(flatten).join("") ?? node.value ?? "");
 
 const plain = remark().use(remarkGfm);
 
