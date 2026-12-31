@@ -1,8 +1,8 @@
 import { DocsLayout } from "@/components/docs-layout";
-import { nav } from "@/lib/source.server";
+import * as server from "@/lib/source.server";
 import type { Route } from "darjeeling/route";
 
-export const loader = () => ({ nav });
+export const loader = () => ({ nav: server.nav });
 
 export const meta = (): Route.MetaDescriptors => [
   { title: "Page not found | Zod" },

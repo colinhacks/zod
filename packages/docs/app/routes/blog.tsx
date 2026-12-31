@@ -1,7 +1,7 @@
 import { BlogLayout } from "@/components/blog-layout";
 import { InlineCodeTitle } from "@/components/inline-code-title";
 import { formatDate } from "@/lib/format-date";
-import { posts } from "@/lib/source.server";
+import * as server from "@/lib/source.server";
 import { fetchStars } from "@/lib/stars.server";
 import { Link } from "darjeeling/components";
 import type { Route } from "darjeeling/route";
@@ -10,7 +10,7 @@ export async function loader() {
   const stars = await fetchStars(["colinhacks/zod"]);
   return {
     stars: stars["colinhacks/zod"],
-    posts: posts.map(({ url, title, description, date }) => ({ url, title, description, date })),
+    posts: server.posts.map(({ url, title, description, date }) => ({ url, title, description, date })),
   };
 }
 

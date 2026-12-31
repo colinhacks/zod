@@ -8,6 +8,19 @@ import { frontmatterOf, isDraft, siteSlugs } from "./lib/pages.ts";
 // every page and post; no schema, so the site's build never needs a version of zod
 export const collections = { pages: "content" };
 
+// a route's loader is taken out of the browser's copy, but darjeeling keeps an import whose name the rest of the file says anywhere, a property's name included; every page's content came with one
+const serverOnly: Plugin = {
+  name: "zod:server-only",
+  load: {
+    filter: { id: /\/lib\/[^/]+\.server\.ts$/ },
+    handler(id) {
+      if (this.environment.config.consumer === "client") {
+        this.error(`${id} reached the browser: import it in the route as a namespace whose name is used nowhere else`);
+      }
+    },
+  },
+};
+
 // a draft's file is still a module of the build, so its content must not reach a public chunk
 const withoutDrafts: Plugin = {
   name: "zod:without-drafts",
@@ -29,6 +42,7 @@ export default defineConfig(({ command }) => {
     server: { host: "127.0.0.1", port: 3000 },
     preview: { host: "127.0.0.1", port: 3000 },
     plugins: [
+      serverOnly,
       withoutDrafts,
       serveFunctions(),
       ...darjeeling({
