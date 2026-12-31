@@ -69,7 +69,7 @@ function DocsPage({ data }: { data: PageProps["loaderData"] }) {
           {toc.length ? <TocPopover key={data.path} toc={toc} /> : null}
           <article
             key={data.path}
-            className="flex w-full flex-1 flex-col gap-6 px-4 pt-8 md:px-6 md:pt-12 xl:px-12 xl:mx-auto max-w-[860px]"
+            className={`flex w-full flex-1 flex-col gap-6 px-4 pt-8 md:px-6 md:pt-12 xl:px-12 xl:mx-auto ${toc.length ? "max-w-[860px]" : "max-w-[1120px]"}`}
           >
             {data.title !== "Intro" ? (
               <div className="mb-6">

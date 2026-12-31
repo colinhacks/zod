@@ -12,15 +12,6 @@ function includedPath(node: Node): string | undefined {
   return tag.children?.[0]?.value?.trim();
 }
 
-const isJsx = (node: Node) => node.type === "mdxJsxTextElement";
-
-// a component written on one line parses as a paragraph around it, which mdx takes away from a page's own source but not from an included file's
-function unwrap(node: Node): Node[] {
-  const { type, children = [] } = node;
-  const alone = type === "paragraph" && children.some(isJsx) && children.every((c) => isJsx(c) || !c.value?.trim());
-  return alone ? children.filter(isJsx).map((c) => ({ ...c, type: "mdxJsxFlowElement" })) : [node];
-}
-
 /** Puts the file named by `<include>path</include>` in the tag's place. */
 export function remarkInclude(this: Processor) {
   const expand = async (parent: Node, file: string, compiler: File["data"]["_compiler"]): Promise<void> => {
@@ -36,7 +27,7 @@ export function remarkInclude(this: Processor) {
         compiler?.addDependency(from);
         const tree = this.parse(await readFile(from, "utf8")) as Node;
         await expand(tree, from, compiler);
-        return tree.children?.flatMap(unwrap) ?? [];
+        return tree.children ?? [];
       })
     );
     parent.children = children.flat();
@@ -44,3 +35,19 @@ export function remarkInclude(this: Processor) {
   return (tree: unknown, file: unknown) =>
     expand(tree as Node, (file as File).path, (file as File).data._compiler);
 }
+
+const isJsx = (node: Node) => node.type === "mdxJsxTextElement";
+
+// a paragraph of components alone, as the components
+function unwrap(node: Node): Node[] {
+  const { type, children = [] } = node;
+  const alone = type === "paragraph" && children.some(isJsx) && children.every((c) => isJsx(c) || !c.value?.trim());
+  if (alone) return children.filter(isJsx).map((c) => ({ ...c, type: "mdxJsxFlowElement" }));
+  if (node.children && type !== "paragraph") node.children = children.flatMap(unwrap);
+  return [node];
+}
+
+/** Takes away the paragraph around a component written on one line, which MDX does for a page's own source but not for an included file's. */
+export const remarkUnwrapJsx = () => (tree: unknown) => {
+  unwrap(tree as Node);
+};

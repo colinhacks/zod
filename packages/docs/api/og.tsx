@@ -36,7 +36,7 @@ export async function GET(request: Request): Promise<Response> {
     >
       {/* Logo in upper right corner */}
       <div tw="absolute top-[52px] right-[60px] flex items-center justify-center">
-        <img width="150" height="125" alt="Zod logo" src={logo} />
+        <img width={150} height={125} alt="Zod logo" src={logo} />
       </div>
 
       {/* Main content, with right padding to avoid text overlapping with logo */}
