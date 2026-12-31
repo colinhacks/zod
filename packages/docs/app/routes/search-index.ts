@@ -1,5 +1,5 @@
-import { plainText } from "@/lib/markdown.server";
 import type { IndexedPage } from "@/api/search";
+import { plainText } from "@/lib/markdown.server";
 import { docsPages } from "@/lib/source.server";
 
 /** What /api/search looks through; the build keeps it out of the public files (scripts/finish-build.ts). */

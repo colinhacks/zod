@@ -3,7 +3,12 @@ import { Link } from "darjeeling/components";
 import { ChevronsUpDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-type Version = { title: string; description: string; href: string; icon: { src: string; width: number; height: number } };
+type Version = {
+  title: string;
+  description: string;
+  href: string;
+  icon: { src: string; width: number; height: number };
+};
 
 const versions: Version[] = [
   { title: "Zod 4", description: "The latest version of Zod", href: "/", icon: { src: logo, width: 24, height: 20 } },
@@ -23,7 +28,14 @@ function VersionName({ version }: { version: Version }) {
   const { src, width, height } = version.icon;
   return (
     <>
-      <img alt={version.title} src={src} width={width} height={height} style={{ width, height }} className="object-contain" />
+      <img
+        alt={version.title}
+        src={src}
+        width={width}
+        height={height}
+        style={{ width, height }}
+        className="object-contain"
+      />
       <span className="flex-1 text-start">
         <span className="block text-sm font-medium">{version.title}</span>
         <span className="block text-xs text-dk-muted-foreground">{version.description}</span>
@@ -80,7 +92,12 @@ export function VersionSwitcher() {
         >
           {versions.map((version) =>
             version === current ? (
-              <Link key={version.href} href={version.href} onClick={() => setOpen(false)} className={`${row} bg-dk-accent text-dk-accent-foreground`}>
+              <Link
+                key={version.href}
+                href={version.href}
+                onClick={() => setOpen(false)}
+                className={`${row} bg-dk-accent text-dk-accent-foreground`}
+              >
                 <VersionName version={version} />
               </Link>
             ) : (

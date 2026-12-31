@@ -32,7 +32,6 @@ export function CodeBlock({ title, icon, className = "", style, children, ...pro
           {icon ? (
             <span
               className="text-dk-muted-foreground [&_svg]:size-3.5"
-              // biome-ignore lint/security/noDangerouslySetInnerHtml: the language's icon, drawn by darjeeling at build time
               dangerouslySetInnerHTML={{ __html: icon }}
             />
           ) : null}

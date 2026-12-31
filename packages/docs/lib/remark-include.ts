@@ -32,8 +32,7 @@ export function remarkInclude(this: Processor) {
     );
     parent.children = children.flat();
   };
-  return (tree: unknown, file: unknown) =>
-    expand(tree as Node, (file as File).path, (file as File).data._compiler);
+  return (tree: unknown, file: unknown) => expand(tree as Node, (file as File).path, (file as File).data._compiler);
 }
 
 const isJsx = (node: Node) => node.type === "mdxJsxTextElement";

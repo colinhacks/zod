@@ -10,7 +10,7 @@ import {
 import { Children, type ReactNode, createContext, isValidElement, use, useState } from "react";
 
 // the value a choice has always been saved under: `Zod Mini` as `zod-mini`
-const valueOf = (title: string) => title.toLowerCase().replace(/\s/, "-");
+const tabValue = (title: string) => title.toLowerCase().replace(/\s/, "-");
 
 const Items = createContext<string[]>([]);
 
@@ -25,7 +25,7 @@ export function Tabs({ items, groupId, persist, children, ...props }: TabsProps)
     Children.toArray(children)
       .filter((child) => isValidElement<TabProps>(child))
       .flatMap((child) => child.props.title ?? child.props.value ?? []);
-  const values = titles.map(valueOf);
+  const values = titles.map(tabValue);
   const [value, setValue] = useState(values[0]);
   const root = usePrepaintReady<HTMLDivElement>();
   return (
@@ -44,7 +44,7 @@ export function Tabs({ items, groupId, persist, children, ...props }: TabsProps)
         {titles.map((title) => (
           <BaseTabsTrigger
             key={title}
-            value={valueOf(title)}
+            value={tabValue(title)}
             // radix focuses a pressed tab from script, which draws the ring meant for the keyboard
             onPointerDown={(event) => event.currentTarget.toggleAttribute("data-pressed", true)}
             onBlur={(event) => event.currentTarget.removeAttribute("data-pressed")}
@@ -61,11 +61,12 @@ export function Tabs({ items, groupId, persist, children, ...props }: TabsProps)
 
 export function Tab({ title, value = title, children }: TabProps) {
   const values = use(Items);
-  if (!value || !values.includes(valueOf(value))) throw new Error(`<Tab value="${value}"> isn't one of its <Tabs>' items`);
+  if (!value || !values.includes(tabValue(value)))
+    throw new Error(`<Tab value="${value}"> isn't one of its <Tabs>' items`);
   return (
     <BaseTabsContent
       forceMount
-      value={valueOf(value)}
+      value={tabValue(value)}
       className="p-4 prose-no-margin [&>figure:only-child]:-m-4 [&>figure:only-child]:rounded-none [&>figure:only-child]:border-none"
     >
       {children}

@@ -23,7 +23,9 @@ export function Banner({ id, children }: { id: string; children: ReactNode }) {
       style={{ height: HEIGHT }}
     >
       <style
-        dangerouslySetInnerHTML={{ __html: `:root:not(.${key}) { --banner-height: ${HEIGHT}; } .${key} #${id} { display: none; }` }}
+        dangerouslySetInnerHTML={{
+          __html: `:root:not(.${key}) { --banner-height: ${HEIGHT}; } .${key} #${id} { display: none; }`,
+        }}
       />
       <script
         dangerouslySetInnerHTML={{

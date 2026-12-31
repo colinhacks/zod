@@ -64,12 +64,11 @@ function DocsPage({ data }: { data: PageProps["loaderData"] }) {
   const toc = useMemo(() => headings.filter((item) => item.depth <= 3), [headings]);
   return (
     <DocsLayout nav={data.nav}>
-      <TocProvider toc={toc}>
+      <TocProvider key={data.path} toc={toc}>
         {/* the contents' column is held open here, since a long page is painted before it arrives */}
         <div className={`flex w-full min-w-0 flex-col ${toc.length ? "xl:pe-(--toc-width)" : ""}`}>
-          {toc.length ? <TocPopover key={data.path} toc={toc} /> : null}
+          {toc.length ? <TocPopover toc={toc} /> : null}
           <article
-            key={data.path}
             className={`flex w-full flex-1 flex-col gap-6 px-4 pt-8 md:px-6 md:pt-12 xl:px-12 xl:mx-auto ${toc.length ? "max-w-[860px]" : "max-w-[1120px]"}`}
           >
             {data.title !== "Intro" ? (
@@ -99,7 +98,7 @@ function DocsPage({ data }: { data: PageProps["loaderData"] }) {
             <Pager {...data.neighbours} />
           </article>
         </div>
-        {toc.length ? <Toc key={data.path} toc={toc} /> : null}
+        {toc.length ? <Toc toc={toc} /> : null}
       </TocProvider>
     </DocsLayout>
   );

@@ -39,7 +39,9 @@ export function ThemedImage({ lightSrc, darkSrc, alt, caption, className }: Them
         </div>
       </div>
       {caption ? (
-        <figcaption className="mx-auto mt-2 max-w-[65%] text-center text-sm text-dk-muted-foreground">{caption}</figcaption>
+        <figcaption className="mx-auto mt-2 max-w-[65%] text-center text-sm text-dk-muted-foreground">
+          {caption}
+        </figcaption>
       ) : null}
     </figure>
   );

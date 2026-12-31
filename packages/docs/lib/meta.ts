@@ -1,5 +1,5 @@
-import type { Route } from "darjeeling/route";
 import site from "@/docs.config";
+import type { Route } from "darjeeling/route";
 
 type Card = {
   title: string;
@@ -17,11 +17,7 @@ const encode = (text: string) => encodeURIComponent(text).replaceAll("'", "%27")
 
 /** A page's title, description, and Open Graph and X tags, with its card drawn by /og.png. */
 export function pageTags({ title, cardTitle = title, description, address, url, type }: Card): Route.MetaDescriptors {
-  const card = [
-    `title=${encode(cardTitle)}`,
-    `description=${encode(description ?? "")}`,
-    `path=${encode(address)}`,
-  ];
+  const card = [`title=${encode(cardTitle)}`, `description=${encode(description ?? "")}`, `path=${encode(address)}`];
   const image = `${site.url}/og.png?${card.join("&")}`;
   const describe = (tag: Record<string, string>) => (description ? [{ ...tag, content: description }] : []);
   return [

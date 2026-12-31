@@ -108,7 +108,13 @@ const RAIL = "bg-dk-foreground/10";
 
 const railOf = (item: TOCItemType) => (item.depth >= 3 ? 10 : 0);
 
-function TocLink({ item, className = "", indent, children, onClick }: { item: TOCItemType; className?: string; indent: number; children?: ReactNode; onClick?: () => void }) {
+function TocLink({
+  item,
+  className = "",
+  indent,
+  children,
+  onClick,
+}: { item: TOCItemType; className?: string; indent: number; children?: ReactNode; onClick?: () => void }) {
   const active = use(ActiveIds).includes(idOf(item));
   return (
     <a
@@ -156,7 +162,11 @@ function SteppedList({ toc }: { toc: TOCItemType[] }) {
   return (
     <>
       {rail ? (
-        <div aria-hidden className="absolute start-0 top-0" style={{ width: rail.width, height: rail.height, maskImage: mask }}>
+        <div
+          aria-hidden
+          className="absolute start-0 top-0"
+          style={{ width: rail.width, height: rail.height, maskImage: mask }}
+        >
           <div className="bg-dk-primary transition-all" style={{ marginTop: marked.top, height: marked.height }} />
         </div>
       ) : null}
@@ -166,7 +176,12 @@ function SteppedList({ toc }: { toc: TOCItemType[] }) {
           const above = railOf(toc[i - 1] ?? item);
           const below = railOf(toc[i + 1] ?? item);
           return (
-            <TocLink key={item.url} item={item} className="relative" indent={item.depth <= 2 ? 14 : item.depth === 3 ? 26 : 36}>
+            <TocLink
+              key={item.url}
+              item={item}
+              className="relative"
+              indent={item.depth <= 2 ? 14 : item.depth === 3 ? 26 : 36}
+            >
               {at !== above ? (
                 <svg aria-hidden="true" viewBox="0 0 16 16" className="absolute -top-1.5 start-0 size-4">
                   <line x1={above} y1="0" x2={at} y2="12" className="stroke-dk-foreground/10" strokeWidth="1" />
@@ -190,7 +205,9 @@ const BELOW_BARS = "top-[calc(var(--banner-height)+var(--header-height))]";
 /** "On this page", beside the page from 80rem. */
 export function Toc({ toc }: { toc: TOCItemType[] }) {
   return (
-    <div className={`sticky ${BELOW_BARS} h-[calc(100dvh-var(--banner-height)-var(--header-height))] -ms-(--toc-width) pb-2 pt-12 max-xl:hidden`}>
+    <div
+      className={`sticky ${BELOW_BARS} h-[calc(100dvh-var(--banner-height)-var(--header-height))] -ms-(--toc-width) pb-2 pt-12 max-xl:hidden`}
+    >
       <div className="flex h-full w-(--toc-width) max-w-full flex-col gap-3 pe-4">
         <h3 className="inline-flex items-center gap-1.5 text-sm text-dk-muted-foreground">
           <Text className="size-4" />
@@ -217,7 +234,12 @@ function FlatList({ toc, onPick }: { toc: TOCItemType[]; onPick: () => void }) {
       />
       <div ref={list} className="flex flex-col border-s border-dk-foreground/10">
         {toc.map((item) => (
-          <TocLink key={item.url} item={item} indent={item.depth <= 2 ? 12 : item.depth === 3 ? 24 : 32} onClick={onPick} />
+          <TocLink
+            key={item.url}
+            item={item}
+            indent={item.depth <= 2 ? 12 : item.depth === 3 ? 24 : 32}
+            onClick={onPick}
+          />
         ))}
       </div>
     </>

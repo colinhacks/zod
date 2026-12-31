@@ -1,5 +1,5 @@
-import type { Nav, NavItem } from "@/lib/nav";
 import site from "@/docs.config";
+import type { Nav, NavItem } from "@/lib/nav";
 import { Link } from "darjeeling/components";
 import { useLocation } from "darjeeling/route";
 import { ArrowRight, Menu, X } from "lucide-react";
@@ -124,9 +124,7 @@ export function DocsLayout({ nav, children }: { nav: Nav; children: ReactNode })
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </header>
-      <div
-        className="flex flex-1 flex-row [--header-height:calc(var(--spacing)*14)] md:[--header-height:0px] md:[--sidebar-width:268px] lg:[--sidebar-width:286px] xl:[--toc-width:286px]"
-      >
+      <div className="flex flex-1 flex-row [--header-height:calc(var(--spacing)*14)] md:[--header-height:0px] md:[--sidebar-width:268px] lg:[--sidebar-width:286px] xl:[--toc-width:286px]">
         <Sidebar nav={nav} open={open} />
         {children}
       </div>

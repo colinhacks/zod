@@ -68,17 +68,14 @@
       "*.d.ts",
       "*.d.cts",
       "*.d.mts",
-      "lib",
       "coverage",
       "dist",
       ".tshy",
       ".tshy-build",
       "experiments",
       "node_modules",
-      ".next",
 
       "packages/treeshake",
-      ".source",
       ".frizz",
       ".triage"
     ]
