@@ -80,10 +80,14 @@
   @apply 2xl:max-w-[1400px];
 }
 
-/* a quiet native scrollbar */
+/* a scrollbar drawn only while the pointer is over its box */
 @utility scrollbar-quiet {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-dk-border) transparent;
+  scrollbar-color: transparent transparent;
+
+  &:hover {
+    scrollbar-color: var(--color-dk-border) transparent;
+  }
 }
 
 button {

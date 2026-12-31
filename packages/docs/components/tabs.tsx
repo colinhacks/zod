@@ -45,7 +45,10 @@ export function Tabs({ items, groupId, persist, children, ...props }: TabsProps)
           <BaseTabsTrigger
             key={title}
             value={valueOf(title)}
-            className="whitespace-nowrap border-b border-transparent py-2 text-sm font-medium transition-colors hover:text-dk-accent-foreground data-[state=active]:border-dk-primary data-[state=active]:text-dk-primary"
+            // radix focuses a pressed tab from script, which draws the ring meant for the keyboard
+            onPointerDown={(event) => event.currentTarget.toggleAttribute("data-pressed", true)}
+            onBlur={(event) => event.currentTarget.removeAttribute("data-pressed")}
+            className="data-pressed:outline-none whitespace-nowrap border-b border-transparent py-2 text-sm font-medium transition-colors hover:text-dk-accent-foreground data-[state=active]:border-dk-primary data-[state=active]:text-dk-primary"
           >
             {title}
           </BaseTabsTrigger>

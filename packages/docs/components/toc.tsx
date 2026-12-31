@@ -190,7 +190,7 @@ const BELOW_BARS = "top-[calc(var(--banner-height)+var(--header-height))]";
 /** "On this page", beside the page from 80rem. */
 export function Toc({ toc }: { toc: TOCItemType[] }) {
   return (
-    <div className={`sticky ${BELOW_BARS} h-[calc(100dvh-var(--banner-height)-var(--header-height))] pb-2 pt-12 max-xl:hidden`}>
+    <div className={`sticky ${BELOW_BARS} h-[calc(100dvh-var(--banner-height)-var(--header-height))] -ms-(--toc-width) pb-2 pt-12 max-xl:hidden`}>
       <div className="flex h-full w-(--toc-width) max-w-full flex-col gap-3 pe-4">
         <h3 className="inline-flex items-center gap-1.5 text-sm text-dk-muted-foreground">
           <Text className="size-4" />
@@ -271,7 +271,7 @@ export function TocPopover({ toc }: { toc: TOCItemType[] }) {
           inert={!open}
           className={`grid transition-[grid-template-rows,opacity] duration-150 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0"}`}
         >
-          <div className="min-h-0 overflow-hidden">
+          <div className="min-h-0 overflow-hidden ps-px">
             <div className="relative mx-4 mt-2 mb-4 max-h-[calc(50vh-1.5rem)] overflow-y-auto text-sm scrollbar-quiet md:mx-6">
               {opened ? <FlatList toc={toc} onPick={() => setOpen(false)} /> : null}
             </div>

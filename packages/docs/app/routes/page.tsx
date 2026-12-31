@@ -65,7 +65,8 @@ function DocsPage({ data }: { data: PageProps["loaderData"] }) {
   return (
     <DocsLayout nav={data.nav}>
       <TocProvider toc={toc}>
-        <div className="flex w-full min-w-0 flex-col">
+        {/* the contents' column is held open here, since a long page is painted before it arrives */}
+        <div className={`flex w-full min-w-0 flex-col ${toc.length ? "xl:pe-(--toc-width)" : ""}`}>
           {toc.length ? <TocPopover key={data.path} toc={toc} /> : null}
           <article
             key={data.path}
