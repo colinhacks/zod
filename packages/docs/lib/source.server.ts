@@ -29,13 +29,12 @@ const all: SourcePage[] = entries.map((entry) => {
   return { title, description, author, date, draft, path, slug, url: `/${slug}`, toc, structuredData };
 });
 
-// the order llms.txt, the sitemap and the search index list the pages in
-const FOLDERS = ["", "v4", "packages"];
-const folderOf = (page: SourcePage) => FOLDERS.indexOf(page.path.split("/").slice(0, -1).join("/"));
+const folderOf = (page: SourcePage) => page.path.split("/").slice(0, -1).join("/");
 
+/** Every docs page by its path, those in a folder last: the order llms.txt, the sitemap and the search index list them in. */
 export const docsPages = all
   .filter((page) => !page.slug.startsWith("blog/"))
-  .sort((a, b) => folderOf(a) - folderOf(b) || a.path.localeCompare(b.path));
+  .sort((a, b) => folderOf(a).localeCompare(folderOf(b)) || a.path.localeCompare(b.path));
 
 const showDrafts = import.meta.env.DEV;
 

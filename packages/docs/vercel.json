@@ -7,7 +7,7 @@
   "trailingSlash": false,
   "functions": {
     "api/og.tsx": {
-      "includeFiles": "{public/github-white.png,public/logo/logo.png,assets/fonts/noto-sans-latin-regular.ttf}"
+      "includeFiles": "{package.json,public/github-white.png,public/logo/logo.png,assets/fonts/noto-sans-latin-regular.ttf}"
     },
     "api/search.ts": {
       "includeFiles": "build/search-index.json"
@@ -149,21 +149,21 @@
     { "source": "/", "has": [{ "type": "query", "key": "id", "value": "constraining-allowable-inputs" }], "destination": "/library-authors?id=how-to-accept-user-defined-schemas", "permanent": true },
     { "source": "/", "has": [{ "type": "query", "key": "id", "value": "error-formatting" }], "destination": "/error-formatting?id=", "permanent": true },
     { "source": "/", "has": [{ "type": "query", "key": "id", "value": "error-handling" }], "destination": "/basics?id=handling-errors", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "error-handling" }], "destination": "/error-customization?id=", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "error-map-priority" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "global-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "schema-bound-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "contextual-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "customizing-errors-with-zoderrormap" }], "destination": "/error-customization?id=global-error-customization", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "a-demonstrative-example" }], "destination": "/error-customization?id=", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "zoderror" }], "destination": "/error-customization?id=", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "zodissue" }], "destination": "/error-customization?id=", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "zodissuecode" }], "destination": "/error-customization?id=", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "zodparsedtype" }], "destination": "/error-customization?id=", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "error-formatting" }], "destination": "/error-formatting?id=", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "error-handling-for-forms" }], "destination": "/error-formatting?id=error-handling-for-forms", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "formatting-errors" }], "destination": "/error-formatting?id=formatting-errors", "permanent": true },
-    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "flattening-errors" }], "destination": "/error-formatting?id=zflattenerror", "permanent": true },
-    { "source": "/CHANGELOG", "destination": "https://github.com/colinhacks/zod/releases", "permanent": true }
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "error-handling" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "error-map-priority" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "global-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "schema-bound-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "contextual-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "customizing-errors-with-zoderrormap" }], "destination": "/error-customization?id=global-error-customization", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "a-demonstrative-example" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "zoderror" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "zodissue" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "zodissuecode" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "zodparsedtype" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "error-formatting" }], "destination": "/error-formatting?id=", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "error-handling-for-forms" }], "destination": "/error-formatting?id=error-handling-for-forms", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "formatting-errors" }], "destination": "/error-formatting?id=formatting-errors", "permanent": true },
+    { "source": "/([Ee][Rr][Rr][Oo][Rr]_[Hh][Aa][Nn][Dd][Ll][Ii][Nn][Gg])", "has": [{ "type": "query", "key": "id", "value": "flattening-errors" }], "destination": "/error-formatting?id=zflattenerror", "permanent": true },
+    { "source": "/([Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg])", "destination": "https://github.com/colinhacks/zod/releases", "permanent": true }
   ]
 }
