@@ -61,7 +61,7 @@ export function DocsShell({ tree, eyebrow, title, description, headerAfter, toc,
     const listed = centered || hideToc ? [] : foldToc(toc, fold);
     if (pages) {
         const wideStyle = centered ? { '--dk-column': centered } : undefined;
-        return (_jsxs("div", { className: showTopbar ? 'dk-shell-bp' : undefined, style: showTopbar ? wideStyle : undefined, children: [showTopbar ? _jsx(DocsTopbar, { brand: brand, github: github, nav: nav }) : null, _jsxs(DocsLayout, { tree: tree, "data-dk-pages": "", "data-dk-topbar": showTopbar ? '' : undefined, "data-dk-wide": centered ? '' : undefined, style: showTopbar ? undefined : wideStyle, children: [_jsx(PageListColumn, { list: pages, brand: brand, github: github, hasTopbar: showTopbar }), _jsx(TopRow, { brand: brand, github: github, paged: true }), _jsx(PageListMenu, { list: pages, brand: brand, github: github, title: pageTitle ?? '' }), _jsx(DocsPage, { toc: listed, column: listed.length
+        return (_jsxs("div", { className: showTopbar ? 'dk-shell-bp' : undefined, style: showTopbar ? wideStyle : undefined, children: [showTopbar ? _jsx(DocsTopbar, { brand: brand, github: github, nav: nav, stars: stars }) : null, _jsxs(DocsLayout, { tree: tree, "data-dk-pages": "", "data-dk-topbar": showTopbar ? '' : undefined, "data-dk-wide": centered ? '' : undefined, style: showTopbar ? undefined : wideStyle, children: [_jsx(PageListColumn, { list: pages, brand: brand, github: github, hasTopbar: showTopbar }), _jsx(TopRow, { brand: brand, github: github, paged: true }), _jsx(PageListMenu, { list: pages, brand: brand, github: github, title: pageTitle ?? '' }), _jsx(DocsPage, { toc: listed, column: listed.length
                                 ? {
                                     className: 'ps-4 pt-8',
                                     footer: (_jsxs(_Fragment, { children: [_jsx(TocFollow, {}), showTocStar && toc.length ? _jsx(TocStar, { github: github }) : null] })),
@@ -76,7 +76,7 @@ export function DocsShell({ tree, eyebrow, title, description, headerAfter, toc,
                         className: showTopbar ? 'justify-self-end' : 'justify-self-end ps-4 pt-8',
                     }, popover: !centered && listed.length > 0, children: body })] }));
     if (showTopbar) {
-        return (_jsxs("div", { className: "dk-shell-bp", "data-dk-single": "", children: [_jsx(DocsTopbar, { brand: brand, github: github, nav: nav }), singleLayout] }));
+        return (_jsxs("div", { className: "dk-shell-bp", "data-dk-single": "", children: [_jsx(DocsTopbar, { brand: brand, github: github, nav: nav, stars: stars }), singleLayout] }));
     }
     return singleLayout;
 }

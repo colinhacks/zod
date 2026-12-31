@@ -31,16 +31,16 @@ export function ThemeToggle() {
 /**
  * Sticky translucent desktop topbar (`>= 64rem`), pixel-flush with the outer Blueprint Rails
  * borders and `+` drafting crosshairs: brand on the left, right-aligned nav links, circular
- * `ThemeToggle`, and GitHub `Star` pill on the right.
+ * `ThemeToggle`, and GitHub `Star` pill on the right, which shows `stars` in place of its word.
  */
-export function DocsTopbar({ brand, github, nav }) {
+export function DocsTopbar({ brand, github, nav, stars, }) {
     return (_jsx("header", { className: "dk-topbar", children: _jsxs("div", { className: "dk-topbar-inner", children: [_jsx("div", { className: "dk-topbar-brand", children: brand }), _jsxs("div", { className: "dk-topbar-right", children: [nav?.length ? (_jsx("nav", { className: "dk-topnav", "aria-label": "Primary", children: nav.map((item) => {
                                 const external = /^https?:\/\//.test(item.href);
                                 if (external) {
                                     return (_jsx("a", { href: item.href, rel: "noreferrer noopener", target: "_blank", children: item.label }, item.href));
                                 }
                                 return (_jsx(Link, { href: item.href, "aria-current": item.active ? 'page' : undefined, children: item.label }, item.href));
-                            }) })) : null, _jsxs("div", { className: "dk-topbar-actions", children: [_jsx(ThemeToggle, {}), github ? (_jsxs("a", { href: github, rel: "noreferrer noopener", target: "_blank", className: "dk-topbar-star", children: [_jsx(GitHubIcon, { className: "size-3.5 shrink-0" }), _jsx(StarOutlineIcon, {}), _jsx("span", { children: "Star" })] })) : null] })] })] }) }));
+                            }) })) : null, _jsxs("div", { className: "dk-topbar-actions", children: [_jsx(ThemeToggle, {}), github ? (_jsxs("a", { href: github, rel: "noreferrer noopener", target: "_blank", className: "dk-topbar-star", "data-dk-count": stars ? '' : undefined, children: [_jsx(GitHubIcon, { className: stars ? 'size-4.5' : 'size-3.5 shrink-0' }), stars ? _jsx("span", { className: "sr-only", children: "Star on GitHub" }) : null, _jsx(StarOutlineIcon, {}), _jsx("span", { children: stars || 'Star' })] })) : null] })] })] }) }));
 }
 const VARIADIC_SQUARES = [
     { x: 93.95, y: 93.95, fill: '#65adff' },

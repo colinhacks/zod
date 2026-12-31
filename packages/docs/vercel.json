@@ -1,5 +1,169 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/nubjs/nub/0ae8783f1f93763c56dfc827892cfb679e8a0a77/install.sh | bash -s -- 0.11.6 && export PATH=\"$HOME/.nub/bin:$PATH\" && cd ../.. && nub install --frozen-lockfile'",
-  "buildCommand": "export PATH=\"$HOME/.nub/bin:$PATH\" && nub run build"
+  "buildCommand": "export PATH=\"$HOME/.nub/bin:$PATH\" && nub run build",
+  "framework": null,
+  "outputDirectory": "build/client",
+  "trailingSlash": false,
+  "functions": {
+    "api/og.tsx": {
+      "includeFiles": "{public/github-white.png,public/logo/logo.png,assets/fonts/noto-sans-latin-regular.ttf}"
+    },
+    "api/search.ts": {
+      "includeFiles": "build/search-index.json"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/og.png",
+      "destination": "/api/og"
+    },
+    {
+      "source": "/api/_og",
+      "destination": "/api/og"
+    },
+    {
+      "source": "/index",
+      "destination": "/"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/blog/rss.xml",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/rss+xml; charset=utf-8"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "copper" }], "destination": "/?id=bronze", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "from-npm" }], "destination": "/?id=installation", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "ecosystem" }], "destination": "/ecosystem?id=ecosystem", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "resources" }], "destination": "/ecosystem?id=resources", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "api-libraries" }], "destination": "/ecosystem?id=api-libraries", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "form-integrations" }], "destination": "/ecosystem?id=form-integrations", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "zod-to-x" }], "destination": "/ecosystem?id=zod-to-x", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "x-to-zod" }], "destination": "/ecosystem?id=x-to-zod", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "mocking" }], "destination": "/ecosystem?id=mocking-libraries", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "powered-by-zod" }], "destination": "/ecosystem?id=powered-by-zod", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "utilities-for-zod" }], "destination": "/ecosystem?id=zod-utilities", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "basic-usage" }], "destination": "/basics?id=", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "type-inference" }], "destination": "/basics?id=inferring-types", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "schema-methods" }], "destination": "/basics?id=schema-methods", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "parse" }], "destination": "/basics?id=parsing-data", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "parseasync" }], "destination": "/basics?id=parsing-data", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "safeparse" }], "destination": "/basics?id=handling-errors", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "safeparseasync" }], "destination": "/basics?id=handling-errors", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "primitives" }], "destination": "/api?id=primitives", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "coercion-for-primitives" }], "destination": "/api?id=coercion", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "literals" }], "destination": "/api?id=literals", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "strings" }], "destination": "/api?id=strings", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "datetimes" }], "destination": "/api?id=iso-datetimes", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "dates" }], "destination": "/api?id=iso-dates", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "times" }], "destination": "/api?id=iso-times", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "ip-addresses" }], "destination": "/api?id=ip-addresses", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "ip-ranges-cidr" }], "destination": "/api?id=ip-blocks-cidr", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "numbers" }], "destination": "/api?id=numbers", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "bigints" }], "destination": "/api?id=bigints", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "nans" }], "destination": "/api?id=numbers", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "booleans" }], "destination": "/api?id=booleans", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "dates-1" }], "destination": "/api?id=dates", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "zod-enums" }], "destination": "/api?id=enums", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "native-enums" }], "destination": "/api?id=enums", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "optionals" }], "destination": "/api?id=optionals", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "nullables" }], "destination": "/api?id=nullables", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "optional" }], "destination": "/api?id=optionals", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "nullable" }], "destination": "/api?id=nullables", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "nullish" }], "destination": "/api?id=nullish", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "objects" }], "destination": "/api?id=objects", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "shape" }], "destination": "/api?id=shape", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "keyof" }], "destination": "/api?id=keyof", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "extend" }], "destination": "/api?id=extend", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "merge" }], "destination": "/api?id=extend", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "pickomit" }], "destination": "/api?id=pick", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "partial" }], "destination": "/api?id=partial", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "deeppartial" }], "destination": "/api?id=partial", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "required" }], "destination": "/api?id=required", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "passthrough" }], "destination": "/api?id=zlooseobject", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "strict" }], "destination": "/api?id=zstrictobject", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "strip" }], "destination": "/api?id=objects", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "catchall" }], "destination": "/api?id=catchall", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "arrays" }], "destination": "/api?id=arrays", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "element" }], "destination": "/api?id=arrays", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "nonempty" }], "destination": "/api?id=arrays", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "minmaxlength" }], "destination": "/api?id=arrays", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "tuples" }], "destination": "/api?id=tuples", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "unions" }], "destination": "/api?id=unions", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "discriminated-unions" }], "destination": "/api?id=discriminated-unions", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "records" }], "destination": "/api?id=records", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "record-key-type" }], "destination": "/api?id=records", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "maps" }], "destination": "/api?id=maps", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "sets" }], "destination": "/api?id=sets", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "intersections" }], "destination": "/api?id=intersections", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "recursive-types" }], "destination": "/api?id=recursive-objects", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "zodtype-with-zodeffects" }], "destination": "/api?id=recursive-objects", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "json-type" }], "destination": "/api?id=json", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "cyclical-objects" }], "destination": "/api?id=recursive-objects", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "promises" }], "destination": "/api?id=promises", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "instanceof" }], "destination": "/api?id=instanceof", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "functions" }], "destination": "/api?id=functions", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "preprocess" }], "destination": "/api?id=preprocess", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "custom-schemas" }], "destination": "/api?id=custom", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "refine" }], "destination": "/api?id=refinements", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "arguments" }], "destination": "/api?id=refine", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "customize-error-path" }], "destination": "/api?id=refine", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "asynchronous-refinements" }], "destination": "/api?id=refine", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "relationship-to-transforms" }], "destination": "/api?id=refine", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "superrefine" }], "destination": "/api?id=superrefine", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "abort-early" }], "destination": "/api?id=transforms", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "type-refinements" }], "destination": "/api?id=refine", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "transform" }], "destination": "/api?id=transforms", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "chaining-order" }], "destination": "/api?id=transforms", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "validating-during-transform" }], "destination": "/api?id=transforms", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "relationship-to-refinements" }], "destination": "/api?id=transforms", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "async-transforms" }], "destination": "/api?id=transforms", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "default" }], "destination": "/api?id=defaults", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "catch" }], "destination": "/api?id=catch", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "array" }], "destination": "/api?id=arrays", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "promise" }], "destination": "/api?id=promises", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "or" }], "destination": "/api?id=unions", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "and" }], "destination": "/api?id=intersections", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "brand" }], "destination": "/api?id=branded-types", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "readonly" }], "destination": "/api?id=readonly", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "pipe" }], "destination": "/api?id=pipes", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "describe" }], "destination": "/metadata?id=", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "writing-generic-functions" }], "destination": "/library-authors?id=how-to-accept-user-defined-schemas", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "inferring-the-inferred-type" }], "destination": "/library-authors?id=how-to-accept-user-defined-schemas", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "constraining-allowable-inputs" }], "destination": "/library-authors?id=how-to-accept-user-defined-schemas", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "error-formatting" }], "destination": "/error-formatting?id=", "permanent": true },
+    { "source": "/", "has": [{ "type": "query", "key": "id", "value": "error-handling" }], "destination": "/basics?id=handling-errors", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "error-handling" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "error-map-priority" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "global-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "schema-bound-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "contextual-error-map" }], "destination": "/error-customization?id=error-precedence", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "customizing-errors-with-zoderrormap" }], "destination": "/error-customization?id=global-error-customization", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "a-demonstrative-example" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "zoderror" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "zodissue" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "zodissuecode" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "zodparsedtype" }], "destination": "/error-customization?id=", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "error-formatting" }], "destination": "/error-formatting?id=", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "error-handling-for-forms" }], "destination": "/error-formatting?id=error-handling-for-forms", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "formatting-errors" }], "destination": "/error-formatting?id=formatting-errors", "permanent": true },
+    { "source": "/ERROR_HANDLING", "has": [{ "type": "query", "key": "id", "value": "flattening-errors" }], "destination": "/error-formatting?id=zflattenerror", "permanent": true },
+    { "source": "/CHANGELOG", "destination": "https://github.com/colinhacks/zod/releases", "permanent": true }
+  ]
 }

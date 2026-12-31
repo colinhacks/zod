@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "nub exec --node vite",
-    "build": "nub darjeeling/sync.mjs . --check && nub exec --node tsc && nub exec --node vite build && nub scripts/finish-build.ts && nub run check",
-    "check": "nub exec --node darjeeling-check-links build/client --site https://zod.dev --ignore /og.png && nub exec --node darjeeling-check-routes build/client --lock routes.lock --vercel vercel.json",
+    "build": "nub darjeeling/sync.mjs . --check && nub exec --node tsc && nub exec --node vite build && nub scripts/finish-build.ts && nub run check:links && nub run check:routes",
+    "check:links": "nub exec --node darjeeling-check-links build/client --site https://zod.dev --ignore /og.png --redirect-anchors /codecs --redirect-anchors /packages/core --redirect-anchors /v4/changelog",
+    "check:routes": "nub exec --node darjeeling-check-routes build/client --lock routes.lock --vercel vercel.json",
     "start": "nub exec --node vite preview"
   },
   "dependencies": {

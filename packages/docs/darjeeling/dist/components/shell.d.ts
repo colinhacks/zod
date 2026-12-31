@@ -63,8 +63,8 @@ export declare function DocsShell({ tree, eyebrow, title, description, headerAft
     editUrl?: string;
     /** Whether the minimal footer includes the Variadic attribution link. */
     variadic?: boolean;
-    /** Optional build-time formatted GitHub star count (e.g. `'671'`, `'1.4k'`) shown in `MinimalFooter`. */
-    stars?: string | null;
+    /** The GitHub star count (`'671'`, `'1.4k'`) in `DocsTopbar` and `MinimalFooter`: `fetchGitHubStars`' text, or an element that keeps itself current. */
+    stars?: ReactNode;
     /** Whether the table of contents ends with `TocStar`; defaults to `false` when `topbar` is on (so the right rail stays TOC-only with no duplicate GitHub link) and `true` otherwise. */
     star?: boolean;
     /** Rendered before the title, outside the page's prose: a script of structured data, say. */

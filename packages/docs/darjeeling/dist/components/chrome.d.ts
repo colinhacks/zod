@@ -12,12 +12,13 @@ export declare function ThemeToggle(): import("react").JSX.Element;
 /**
  * Sticky translucent desktop topbar (`>= 64rem`), pixel-flush with the outer Blueprint Rails
  * borders and `+` drafting crosshairs: brand on the left, right-aligned nav links, circular
- * `ThemeToggle`, and GitHub `Star` pill on the right.
+ * `ThemeToggle`, and GitHub `Star` pill on the right, which shows `stars` in place of its word.
  */
-export declare function DocsTopbar({ brand, github, nav }: {
+export declare function DocsTopbar({ brand, github, nav, stars, }: {
     brand: ReactNode;
     github?: string;
     nav?: readonly TopbarLink[];
+    stars?: ReactNode;
 }): import("react").JSX.Element;
 /**
  * Single-row minimal docs footer (Option B): legal & optional Variadic attribution on the left,
@@ -29,7 +30,7 @@ export declare function MinimalFooter({ legal, github, editUrl, variadic, stars,
     github?: string;
     editUrl?: string;
     variadic?: boolean;
-    stars?: string | null;
+    stars?: ReactNode;
 }): import("react").JSX.Element;
 /** Above "On this page", in the left column. */
 export declare function TocHeader({ brand }: {

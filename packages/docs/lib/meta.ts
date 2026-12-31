@@ -12,12 +12,15 @@ type Card = {
   type: "website" | "article";
 };
 
+// an apostrophe too, which encodeURIComponent leaves and a card's address has always had encoded
+const encode = (text: string) => encodeURIComponent(text).replaceAll("'", "%27");
+
 /** A page's title, description, and Open Graph and X tags, with its card drawn by /og.png. */
 export function pageTags({ title, cardTitle = title, description, address, url, type }: Card): Route.MetaDescriptors {
   const card = [
-    `title=${encodeURIComponent(cardTitle)}`,
-    `description=${encodeURIComponent(description ?? "")}`,
-    `path=${encodeURIComponent(address)}`,
+    `title=${encode(cardTitle)}`,
+    `description=${encode(description ?? "")}`,
+    `path=${encode(address)}`,
   ];
   const image = `${site.url}/og.png?${card.join("&")}`;
   const describe = (tag: Record<string, string>) => (description ? [{ ...tag, content: description }] : []);

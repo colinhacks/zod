@@ -227,6 +227,8 @@ function FlatList({ toc, onPick }: { toc: TOCItemType[]; onPick: () => void }) {
 /** Below 80rem: a bar over the page that names the section being read and opens the list. */
 export function TocPopover({ toc }: { toc: TOCItemType[] }) {
   const [open, setOpen] = useState(false);
+  // the list is drawn from the first time it opens, and stays so that closing animates
+  const [opened, setOpened] = useState(false);
   const bar = useRef<HTMLElement>(null);
   const last = use(ActiveIds).at(-1);
   const current = toc.find((item) => idOf(item) === last)?.title;
@@ -247,7 +249,10 @@ export function TocPopover({ toc }: { toc: TOCItemType[] }) {
         <button
           type="button"
           aria-expanded={open}
-          onClick={() => setOpen((was) => !was)}
+          onClick={() => {
+            setOpened(true);
+            setOpen((was) => !was);
+          }}
           className="inline-flex w-full items-center gap-2 text-nowrap px-4 py-2.5 text-start text-sm focus-visible:outline-none md:px-6"
         >
           <Text className="size-4 shrink-0" />
@@ -268,7 +273,7 @@ export function TocPopover({ toc }: { toc: TOCItemType[] }) {
         >
           <div className="min-h-0 overflow-hidden">
             <div className="relative mx-4 mt-2 mb-4 max-h-[calc(50vh-1.5rem)] overflow-y-auto text-sm scrollbar-quiet md:mx-6">
-              <FlatList toc={toc} onPick={() => setOpen(false)} />
+              {opened ? <FlatList toc={toc} onPick={() => setOpen(false)} /> : null}
             </div>
           </div>
         </div>

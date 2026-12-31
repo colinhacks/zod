@@ -105,8 +105,9 @@ export async function fetchGitHubStars(repoUrl = site.repo) {
             const shields = await fetch(`https://img.shields.io/github/stars/${slug}.json`, { signal: AbortSignal.timeout(4000) });
             if (shields.ok) {
                 const json = (await shields.json());
-                if (typeof json.value === 'string' && json.value.trim())
-                    value = json.value.trim();
+                // Shields answers 200 with a phrase in `value` when it has no count.
+                if (typeof json.value === 'string' && /^[\d.]+[kM]?$/.test(json.value))
+                    value = json.value;
             }
         }
     }
