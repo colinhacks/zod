@@ -1,19 +1,6 @@
-"use client";
-
 import { InkeepModalSearchAndChat, type InkeepModalSearchAndChatProps } from "@inkeep/cxkit-react";
-import type { SharedProps } from "fumadocs-ui/components/dialog/search";
-import { useEffect, useState } from "react";
 
-export default function InkeepSearchBox(props: SharedProps) {
-  const [syncTarget, setSyncTarget] = useState<HTMLElement | null>(null);
-  const { open, onOpenChange } = props;
-  // We do this because document is not available in the server
-  useEffect(() => {
-    setSyncTarget(document.documentElement);
-  }, []);
-
-  // if(!syncTarget) return null;
-
+export default function InkeepSearchBox(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const config: InkeepModalSearchAndChatProps = {
     baseSettings: {
       apiKey: process.env.NEXT_PUBLIC_INKEEP_KEY, // required
@@ -22,25 +9,17 @@ export default function InkeepSearchBox(props: SharedProps) {
       // ...optional settings
       colorMode: {
         sync: {
-          target: syncTarget!,
+          target: document.documentElement,
           attributes: ["class"],
           isDarkMode: (attributes) => !!attributes.class?.includes("dark"),
         },
       },
     },
     modalSettings: {
-      isOpen: open,
-      onOpenChange,
+      isOpen: props.open,
+      onOpenChange: props.onOpenChange,
       // optional settings
     },
-    // searchSettings: {
-    //   // optional settings
-    // },
-    // aiChatSettings: {
-    //   // optional settings
-    //   aiAssistantAvatar: "https://mydomain.com/mylogo", // use your own ai assistant avatar
-    //   exampleQuestions: ["Example question 1?", "Example question 2?", "Example question 3?"],
-    // },
   };
   return <InkeepModalSearchAndChat {...config} />;
 }

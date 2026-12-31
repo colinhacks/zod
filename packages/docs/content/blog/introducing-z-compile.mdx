@@ -6,7 +6,6 @@ description: z.compile() walks a schema once and produces a flat, loop-free Java
 ---
 
 import { ThemedImage } from "@/components/themed-image";
-import { Callout } from "fumadocs-ui/components/callout";
 
 Under the hood, `z.compile()` walks the entire schema once and produces a hyperoptimized snippet of flat, loop-free JavaScript that can validate inputs far faster than a standard runtime validator. This snippet can be executed via `new Function()` (effectively a more powerful `eval`) to serve as a fast-path validator. Schemas use this to "fast check" validity, falling back to the regular runtime logic on validation failure to provide granular error information.
 

@@ -1,0 +1,324 @@
+/* The theme and base styles darjeeling's pages are drawn with (adapted; see THIRD_PARTY_LICENSES).
+   style.css imports it first; a site sets its own colours over these (`--color-dk-*`, for `:root`
+   and `.dark`). */
+
+/* ── The neutral theme's colours ── */
+
+@theme {
+  --color-dk-background: hsl(0, 0%, 96%);
+  --color-dk-foreground: hsl(0, 0%, 3.9%);
+  --color-dk-muted: hsl(0, 0%, 96.1%);
+  --color-dk-muted-foreground: hsl(0, 0%, 45.1%);
+  --color-dk-popover: hsl(0, 0%, 98%);
+  --color-dk-popover-foreground: hsl(0, 0%, 15.1%);
+  --color-dk-card: hsl(0, 0%, 94.7%);
+  --color-dk-card-foreground: hsl(0, 0%, 3.9%);
+  --color-dk-border: hsla(0, 0%, 80%, 50%);
+  --color-dk-primary: hsl(0, 0%, 9%);
+  --color-dk-primary-foreground: hsl(0, 0%, 98%);
+  --color-dk-secondary: hsl(0, 0%, 93.1%);
+  --color-dk-secondary-foreground: hsl(0, 0%, 9%);
+  --color-dk-accent: hsla(0, 0%, 82%, 50%);
+  --color-dk-accent-foreground: hsl(0, 0%, 9%);
+  --color-dk-ring: hsl(0, 0%, 63.9%);
+  --color-dk-overlay: hsla(0, 0%, 0%, 0.2);
+}
+
+.dark {
+  --color-dk-background: hsl(0, 0%, 7.04%);
+  --color-dk-foreground: hsl(0, 0%, 92%);
+  --color-dk-muted: hsl(0, 0%, 12.9%);
+  --color-dk-muted-foreground: hsla(0, 0%, 70%, 0.8);
+  --color-dk-popover: hsl(0, 0%, 11.6%);
+  --color-dk-popover-foreground: hsl(0, 0%, 86.9%);
+  --color-dk-card: hsl(0, 0%, 9.8%);
+  --color-dk-card-foreground: hsl(0, 0%, 98%);
+  --color-dk-border: hsla(0, 0%, 40%, 20%);
+  --color-dk-primary: hsl(0, 0%, 98%);
+  --color-dk-primary-foreground: hsl(0, 0%, 9%);
+  --color-dk-secondary: hsl(0, 0%, 12.9%);
+  --color-dk-secondary-foreground: hsl(0, 0%, 92%);
+  --color-dk-accent: hsla(0, 0%, 40.9%, 30%);
+  --color-dk-accent-foreground: hsl(0, 0%, 90%);
+  --color-dk-ring: hsl(0, 0%, 54.9%);
+  --color-dk-overlay: hsla(0, 0%, 0%, 0.2);
+}
+
+@theme static {
+  --color-dk-info: oklch(62.3% 0.214 259.815);
+  --color-dk-warning: oklch(76.9% 0.188 70.08);
+  --color-dk-error: oklch(63.7% 0.237 25.331);
+  --color-dk-success: oklch(72.3% 0.219 149.579);
+  --color-dk-idea: oklch(70.5% 0.209 60.849);
+  --color-dk-diff-remove: rgba(200, 10, 100, 0.12);
+  --color-dk-diff-remove-symbol: rgb(230, 10, 100);
+  --color-dk-diff-add: rgba(14, 180, 100, 0.1);
+  --color-dk-diff-add-symbol: rgb(10, 200, 100);
+}
+
+/* ── Animations, the base layer, and the utilities and variants darjeeling's components use ── */
+
+@theme {
+  /* Twoslash's popups (./twoslash.css) */
+  --animate-dk-popover-in: dk-popover-in 100ms ease;
+  --animate-dk-popover-out: dk-popover-out 100ms ease;
+
+  --animate-dk-collapsible-down: dk-collapsible-down 150ms cubic-bezier(0.45, 0, 0.55, 1);
+  --animate-dk-collapsible-up: dk-collapsible-up 150ms cubic-bezier(0.45, 0, 0.55, 1);
+
+  --animate-dk-accordion-down: dk-accordion-down 200ms ease-out;
+  --animate-dk-accordion-up: dk-accordion-up 200ms ease-out;
+
+  @keyframes dk-popover-in {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
+
+  @keyframes dk-popover-out {
+    to {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
+
+  @keyframes dk-collapsible-down {
+    from {
+      height: 0;
+      opacity: 0;
+    }
+    to {
+      height: var(--radix-collapsible-content-height);
+    }
+  }
+
+  @keyframes dk-collapsible-up {
+    from {
+      height: var(--radix-collapsible-content-height);
+    }
+    to {
+      height: 0;
+      opacity: 0;
+    }
+  }
+
+  @keyframes dk-accordion-down {
+    from {
+      height: 0;
+      opacity: 0.5;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+
+  @keyframes dk-accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+      opacity: 0.5;
+    }
+  }
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-dk-border, currentColor);
+  }
+
+  body {
+    background-color: var(--color-dk-background);
+    color: var(--color-dk-foreground);
+  }
+}
+
+@utility dk-scroll-container {
+  &::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 5px;
+    background: var(--color-dk-border);
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-corner {
+    display: none;
+  }
+}
+
+@utility prose-no-margin {
+  & > :first-child {
+    margin-top: 0;
+  }
+
+  & > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+@variant dark (&:where(.dark, .dark *));
+
+/* `layout:` sets a variable on the grid (`#dk-docs-layout`) from inside it: `xl:layout:[--dk-toc-width:268px]`. */
+@variant layout {
+  #dk-docs-layout:has(&) {
+    @slot;
+  }
+}
+
+@property --radix-collapsible-content-height {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* ── Shiki's code blocks: both themes' colours, line highlights, diffs and line numbers ── */
+
+.shiki:not(.not-darjeeling-codeblock *) {
+  --padding-left: calc(var(--spacing) * 4);
+  --padding-right: calc(var(--spacing) * 4);
+
+  code span {
+    color: var(--shiki-light);
+    font-style: var(--shiki-light-font-style);
+  }
+
+  code span[style*='--shiki-light-font-weight'] {
+    font-weight: var(--shiki-light-font-weight);
+  }
+
+  code span[style*='--shiki-light-text-decoration'] {
+    text-decoration: var(--shiki-light-text-decoration);
+  }
+
+  code span[style*='--shiki-light-bg'] {
+    background-color: var(--shiki-light-bg);
+  }
+
+  .line {
+    position: relative;
+    padding-left: var(--padding-left);
+    padding-right: var(--padding-right);
+  }
+
+  .line:empty {
+    height: 1lh;
+  }
+
+  &.has-focused .line:not(.focused) {
+    filter: blur(2px);
+    transition: filter 200ms;
+  }
+
+  &.has-focused:hover .line:not(.focused) {
+    filter: blur(0);
+  }
+
+  .diff::before {
+    position: absolute;
+    left: calc(var(--spacing) * 1.5);
+  }
+
+  .diff.remove {
+    opacity: 0.7;
+    --dk-counter-color: var(--color-dk-diff-remove-symbol);
+    @apply bg-dk-diff-remove;
+  }
+
+  .diff.remove::before {
+    content: '-';
+    @apply text-dk-diff-remove-symbol;
+  }
+
+  .diff.add {
+    --dk-counter-color: var(--color-dk-diff-add-symbol);
+    @apply bg-dk-diff-add;
+  }
+
+  .diff.add::before {
+    content: '+';
+    @apply text-dk-diff-add-symbol;
+  }
+
+  .highlighted {
+    --dk-counter-color: var(--color-dk-primary);
+    @apply bg-dk-primary/10;
+  }
+
+  .highlighted::after {
+    position: absolute;
+    content: '';
+    @apply inset-y-0 left-0 border-l-2 border-dk-primary/50;
+  }
+
+  .highlighted-word {
+    padding: 1px;
+    @apply border -my-px border-dk-primary/30 bg-dk-primary/10 rounded-md font-medium;
+  }
+
+  &[data-line-numbers] .twoslash-meta-line {
+    padding-left: calc(var(--padding-left) + 7 * var(--spacing));
+  }
+
+  &[data-line-numbers] .line {
+    counter-increment: line;
+    padding-left: calc(var(--padding-left) + 7 * var(--spacing));
+  }
+
+  &[data-line-numbers] .line::after {
+    position: absolute;
+    content: counter(line);
+    color: color-mix(
+      in oklab,
+      var(--dk-counter-color, var(--color-dk-muted-foreground)) 60%,
+      transparent
+    );
+    @apply inset-y-0 left-0 w-7 text-right;
+  }
+}
+
+.dark .shiki:not(.not-darjeeling-codeblock *) {
+  code span {
+    color: var(--shiki-dark);
+    font-style: var(--shiki-dark-font-style);
+  }
+
+  code span[style*='--shiki-dark-font-weight'] {
+    font-weight: var(--shiki-dark-font-weight);
+  }
+
+  code span[style*='--shiki-dark-text-decoration'] {
+    text-decoration: var(--shiki-dark-text-decoration);
+  }
+
+  code span[style*='--shiki-dark-bg'] {
+    background-color: var(--shiki-dark-bg);
+  }
+}
+
+/* inline code */
+code.shiki:not(.not-darjeeling-code *) span {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style);
+}
+
+.dark code.shiki:not(.not-darjeeling-code *) span {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style);
+}
+
+/* ── `prose`, the page's typography (./typography.ts) ── */
+
+@plugin './typography.js';

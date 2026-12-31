@@ -1,85 +1,127 @@
-@import "tailwindcss";
-@import "fumadocs-ui/css/preset.css";
+@import "tailwindcss" source(none);
+/* darjeeling's colours, base styles, typography and code colours, without the rules of its own page design (style.css), which this site doesn't use */
+@import "../darjeeling/dist/base.css";
 
-/* theme */
-@import "fumadocs-ui/css/black.css";
+@source ".";
+@source "../components";
+@source "../content";
+@source "../snippets";
+@source "../darjeeling/dist/components/accordion.js";
 
-@source '../node_modules/fumadocs-ui/dist/**/*.js';
+@theme {
+  --font-sans: "Inter", "Inter Fallback";
+  --default-font-family: "Inter", "Inter Fallback";
+
+  --color-dk-background: hsl(0, 0%, 98%);
+  --color-dk-foreground: hsl(0, 0%, 3.9%);
+  --color-dk-headings: hsl(0, 0%, 3.9%);
+  --color-dk-muted: hsl(0, 0%, 89%);
+  --color-dk-muted-foreground: hsl(0, 0%, 45.1%);
+  --color-dk-popover: hsl(0, 0%, 100%);
+  --color-dk-popover-foreground: hsl(0, 0%, 3.9%);
+  --color-dk-card: hsl(0, 0%, 99.7%);
+  --color-dk-card-foreground: hsl(0, 0%, 3.9%);
+  --color-dk-border: hsl(0, 0%, 89.8%);
+  --color-dk-primary: var(--ui-color);
+  --color-dk-primary-foreground: hsl(0, 0%, 98%);
+  --color-dk-secondary: hsl(0, 0%, 96.1%);
+  --color-dk-secondary-foreground: hsl(0, 0%, 9%);
+  --color-dk-accent: hsl(0, 0%, 94.1%);
+  --color-dk-accent-foreground: hsl(0, 0%, 9%);
+  --color-dk-ring: hsl(0, 0%, 63.9%);
+
+  --animate-popover-in: popover-in 150ms ease;
+  --animate-fade-in: fade-in 500ms ease;
+
+  @keyframes popover-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98) translateY(-4px);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+:root {
+  --ui-color: hsl(320, 80%, 40%);
+  /* the height of each bar that sticks to the top: the banner (components/banner.tsx) and the phone's header */
+  --banner-height: 0px;
+  --header-height: 0px;
+}
+
+.dark {
+  --ui-color: hsl(320, 100%, 76%);
+  --color-dk-background: hsl(0, 0%, 2%);
+  --color-dk-foreground: hsl(0, 0%, 80%);
+  --color-dk-headings: hsl(0, 0%, 94%);
+  --color-dk-muted: hsl(0, 0%, 15%);
+  --color-dk-muted-foreground: hsl(0, 0%, 60%);
+  --color-dk-popover: hsl(0, 0%, 4%);
+  --color-dk-popover-foreground: hsl(0, 0%, 70%);
+  --color-dk-card: hsl(0, 0%, 4%);
+  --color-dk-card-foreground: hsl(0, 0%, 98%);
+  --color-dk-border: hsl(0, 0%, 14%);
+  --color-dk-primary: var(--ui-color);
+  --color-dk-primary-foreground: hsl(0, 0%, 9%);
+  --color-dk-secondary: hsl(0, 0%, 12.9%);
+  --color-dk-secondary-foreground: hsl(0, 0%, 98%);
+  --color-dk-accent: hsl(0, 0%, 15%);
+  --color-dk-accent-foreground: hsl(0, 0%, 100%);
+  --color-dk-ring: hsl(0, 0%, 34.9%);
+}
+
+@utility container {
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @apply 2xl:max-w-[1400px];
+}
+
+/* a quiet native scrollbar */
+@utility scrollbar-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-dk-border) transparent;
+}
 
 button {
   cursor: pointer;
 }
 
-body {
-  --color-fd-primary: var(--ui-color);
-}
-
-:root {
-  /* --ui-color: hsl(221, 98%, 59%); */
-  --ui-color: hsl(320, 80%, 40%);
-  --color-fd-foreground: hsl(0, 0%, 3.9%);
-  --color-fd-headings: hsl(0, 0%, 3.9%);
-  --color-fd-popover-foreground: hsl(0, 0%, 3.9%);
-  --color-fd-muted: hsl(0, 0%, 89%);
-}
-.dark {
-  --ui-color: hsl(320, 100%, 76%);
-  --color-fd-foreground: hsl(0, 0%, 80%);
-  --color-fd-headings: hsl(0, 0%, 94%);
-  --color-fd-popover-foreground: hsl(0, 0%, 70%);
-  --color-fd-muted: hsl(0, 0%, 15%);
-}
-
 /* the black theme leaves nothing visible through an 80% bar, so the blog navbar lets more of the page through */
-.dark #nd-nav {
-  background-color: color-mix(in oklab, var(--color-fd-background) 50%, transparent);
+.dark #blog-header {
+  background-color: color-mix(in oklab, var(--color-dk-background) 50%, transparent);
 }
 
-aside {
-  button[data-search-full] {
-    font-weight: 200;
+/* the page under the phone's menu stays where it is */
+@media (width < 48rem) {
+  body:has(#docs-sidebar[data-open="true"]) {
+    overflow: hidden;
   }
 }
 
-/* #nd-toc .prose { 
-  @apply font-normal;
-}
-*/
-
-#nd-toc .prose {
-  code {
-    padding: 2px 5px;
-  }
-  a {
-    line-height: 24px;
-  }
-}
 h1 {
   @apply border-b py-3;
-  border-color: var(--color-fd-border);
-  color: var(--color-fd-headings);
+  border-color: var(--color-dk-border);
+  color: var(--color-dk-headings);
 }
 
 html .prose {
   @apply font-normal;
 
   h2 {
-    border-color: var(--color-fd-border);
-    color: var(--color-fd-headings);
+    border-color: var(--color-dk-border);
+    color: var(--color-dk-headings);
     @apply border-b py-3 mt-12;
   }
   & > h3 {
     @apply mt-8;
   }
-
-  p {
-    /* @apply text-gray-700; */
-    /* @apply font-light; */
-  }
   code {
     @apply font-light;
     @apply border-none px-1.5;
-    /* margin-top: -4px; */
   }
 
   button[role="tab"] {
@@ -100,16 +142,44 @@ html .prose {
   }
 }
 
+html .prose.toc-link code {
+  padding: 2px 5px;
+}
+
 /* long-form posts: h3 gets the same rule as h2; html prefix outranks the base html .prose rule */
 html .blog-prose {
   & > h3 {
     @apply border-b pb-2 mt-14;
-    border-color: var(--color-fd-border);
+    border-color: var(--color-dk-border);
   }
 }
 
 h3.not-prose button {
-  /* color: red; */
-  color: var(--color-fd-popover-foreground);
+  color: var(--color-dk-popover-foreground);
   @apply font-light;
+}
+
+/* every tab's panel and every accordion's content is in the page's html; these hide the closed ones until the page hydrates */
+[role="tabpanel"][data-state="inactive"],
+[data-dk-accordion-panel][data-state="closed"]:not([data-dk-ready]) {
+  display: none;
+}
+
+/* darjeeling's accordion with this site's padding */
+.dk-accordions {
+  h3 > button {
+    padding-inline: 1rem;
+  }
+  h3 > button > svg {
+    margin-inline-start: -0.25rem;
+  }
+  [data-dk-accordion-panel] > div {
+    padding-block: 0.5rem;
+    font-size: inherit;
+  }
+}
+
+.code-block code {
+  display: grid;
+  font-size: 13px;
 }

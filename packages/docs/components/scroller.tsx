@@ -1,31 +1,13 @@
-// app/RouteChangeListener.tsx
-"use client";
-
-import { usePathname, useSearchParams } from "next/navigation";
+import { useLocation } from "darjeeling/route";
 import { useEffect } from "react";
 
+/** Goes to the heading an address names, as `?id=foo` or `#foo`, on load and after every navigation. */
 export default function Scroller() {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  // const firstRender = useRef(true);
-
-  // run after every route or query-string change
-  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname and searchParams only retrigger the effect
+  const { pathname, search, hash } = useLocation();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page with the same query has a heading of its own
   useEffect(() => {
-    // skip the very first render if you only care about later navigations
-    handleScroll();
-    // firstRender.current = false;
-  }, [pathname, searchParams]);
-
-  // also run once on the initial load (optional)
-  useEffect(handleScroll, []);
-
-  function handleScroll() {
-    // accept either ?id=foo or #foo
-    const id = searchParams?.get("id") ?? window.location.hash.slice(1);
-    const el = id ? document.getElementById(id) : null;
-    el?.scrollIntoView();
-  }
-
+    const id = new URLSearchParams(search).get("id") ?? decodeURIComponent(hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, [pathname, search, hash]);
   return null;
 }

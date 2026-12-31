@@ -53,6 +53,9 @@
     "zod3": "npm:zod@~3.24.0",
     "zshy": "^0.8.0"
   },
+  "overrides": {
+    "darjeeling>zod": "https://registry.npmjs.org/zod/-/zod-4.6.7.tgz"
+  },
   "lint-staged": {
     "packages/*/src/**/*.ts": [
       "biome format --no-errors-on-unmatched --write",

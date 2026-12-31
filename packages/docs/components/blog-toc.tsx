@@ -1,5 +1,3 @@
-"use client";
-
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 export interface TocEntry {
@@ -104,7 +102,7 @@ export function BlogToc({ sections, labelClassName }: { sections: TocEntry[]; la
             style={{ height: indicator.height, transform: `translateY(${indicator.top}px)` }}
           />
         ) : null}
-        <ol className="border-l border-fd-border">
+        <ol className="border-l border-dk-border">
           {sections.map((t, i) => {
             const id = ids[i];
             const active = id === activeId;
@@ -118,8 +116,8 @@ export function BlogToc({ sections, labelClassName }: { sections: TocEntry[]; la
                   href={t.url}
                   aria-current={active ? "location" : undefined}
                   onClick={() => setActiveId(id)}
-                  className={`block -ml-0.5 border-l-2 border-transparent py-1.5 ${t.depth === 3 ? "pl-8 text-[0.95em]" : "pl-4"} hover:text-fd-foreground hover:border-[var(--ui-color)] [&_code]:rounded-[5px] [&_code]:bg-fd-muted [&_code]:px-[0.3em] [&_code]:py-[0.1em] [&_code]:text-[0.9em] ${
-                    active ? "text-fd-foreground" : "text-fd-muted-foreground"
+                  className={`block -ml-0.5 border-l-2 border-transparent py-1.5 ${t.depth === 3 ? "pl-8 text-[0.95em]" : "pl-4"} hover:text-dk-foreground hover:border-[var(--ui-color)] [&_code]:rounded-[5px] [&_code]:bg-dk-muted [&_code]:px-[0.3em] [&_code]:py-[0.1em] [&_code]:text-[0.9em] ${
+                    active ? "text-dk-foreground" : "text-dk-muted-foreground"
                   }`}
                 >
                   {t.title}

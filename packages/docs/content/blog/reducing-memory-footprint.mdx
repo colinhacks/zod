@@ -6,7 +6,7 @@ description: A bare z.string() retained 7.5kb of heap in Zod 4.4. In Zod 4.5 it 
 ---
 
 import { ThemedImage } from "@/components/themed-image";
-import { Tweet } from "react-tweet";
+import { Tweet } from "@/components/tweet";
 
 Zod 4.5 implements a "method memoization" pattern that allows it to defer allocating memory for bound methods until they are used (if ever). This post discusses that pattern.
 

@@ -1,29 +1,71 @@
-"use client";
+import {
+  BaseTabs,
+  BaseTabsContent,
+  BaseTabsList,
+  type BaseTabsProps,
+  BaseTabsTrigger,
+  prepaintMarks,
+  usePrepaintReady,
+} from "darjeeling/components";
+import { Children, type ReactNode, createContext, isValidElement, use, useState } from "react";
 
-import { Tab as FumaTab, Tabs as FumaTabs, type TabProps, type TabsProps } from "fumadocs-ui/components/tabs";
-import React from "react";
+// the value a choice has always been saved under: `Zod Mini` as `zod-mini`
+const valueOf = (title: string) => title.toLowerCase().replace(/\s/, "-");
 
-// the stock tabs need `items` up front; here each tab carries its own `title`, so a post writes `<Tab title="Zod">` with no list to keep in sync
-const Tabs = ({ children, items, ...rest }: TabsProps) => {
+const Items = createContext<string[]>([]);
+
+type TabProps = { title?: string; value?: string; children?: ReactNode };
+
+type TabsProps = Omit<BaseTabsProps, "defaultValue" | "value" | "onValueChange"> & { items?: string[] };
+
+/** Tabs named by `items`, or by each tab's own `title`; a `groupId` shares the reader's choice with every group of that id. */
+export function Tabs({ items, groupId, persist, children, ...props }: TabsProps) {
   const titles =
     items ??
-    React.Children.toArray(children)
-      .filter(React.isValidElement)
-      .map(
-        (child) =>
-          (child.props as { title?: string; value?: string }).title ?? (child.props as { value?: string }).value
-      )
-      .filter((title): title is string => Boolean(title));
-
+    Children.toArray(children)
+      .filter((child) => isValidElement<TabProps>(child))
+      .flatMap((child) => child.props.title ?? child.props.value ?? []);
+  const values = titles.map(valueOf);
+  const [value, setValue] = useState(values[0]);
+  const root = usePrepaintReady<HTMLDivElement>();
   return (
-    <FumaTabs items={titles} {...rest}>
-      {children}
-    </FumaTabs>
+    <BaseTabs
+      ref={root}
+      {...props}
+      {...prepaintMarks(groupId, persist)}
+      groupId={groupId}
+      persist={persist}
+      value={value}
+      // a group elsewhere may share the id and have tabs this one lacks
+      onValueChange={(next) => values.includes(next) && setValue(next)}
+      className="my-4 flex flex-col overflow-hidden rounded-xl border bg-dk-card"
+    >
+      <BaseTabsList className="flex flex-row items-end gap-4 overflow-x-auto bg-dk-secondary px-4 text-dk-muted-foreground">
+        {titles.map((title) => (
+          <BaseTabsTrigger
+            key={title}
+            value={valueOf(title)}
+            className="whitespace-nowrap border-b border-transparent py-2 text-sm font-medium transition-colors hover:text-dk-accent-foreground data-[state=active]:border-dk-primary data-[state=active]:text-dk-primary"
+          >
+            {title}
+          </BaseTabsTrigger>
+        ))}
+      </BaseTabsList>
+      <Items value={values}>{children}</Items>
+    </BaseTabs>
   );
-};
+}
 
-const Tab = ({ title, value, ...props }: TabProps & { title?: string }) => (
-  <FumaTab value={value ?? title} {...props} />
-);
-
-export { Tabs, Tab };
+export function Tab({ title, value = title, children }: TabProps) {
+  const values = use(Items);
+  if (!value || !values.includes(valueOf(value))) throw new Error(`<Tab value="${value}"> isn't one of its <Tabs>' items`);
+  return (
+    <BaseTabsContent
+      forceMount
+      value={valueOf(value)}
+      className="p-4 prose-no-margin [&>figure:only-child]:-m-4 [&>figure:only-child]:rounded-none [&>figure:only-child]:border-none"
+    >
+      {children}
+    </BaseTabsContent>
+  );
+}
