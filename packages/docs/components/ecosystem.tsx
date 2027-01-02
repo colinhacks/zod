@@ -446,7 +446,7 @@ export {
 
 export function Table(props: { resources: ZodResource[] }) {
   return (
-    <table>
+    <table className="my-0!">
       <thead>
         <tr>
           <th>Name</th>
@@ -460,7 +460,10 @@ export function Table(props: { resources: ZodResource[] }) {
           <tr key={resource.slug}>
             <td>
               <a href={resource.url}>
-                <code className="whitespace-nowrap">{resource.name}</code>
+                <code className="sm:whitespace-nowrap">
+                  {/* a phone can wrap a name after its scope too */}
+                  {resource.name.split(/(?<=\/)/).flatMap((part, i) => (i ? [<wbr key={i} />, part] : part))}
+                </code>
               </a>
             </td>
             <td className="whitespace-nowrap">{`⭐️ ${resource.stars ?? "—"}`}</td>
@@ -480,7 +483,11 @@ type ResourceTableProps = {
 function ResourceTable({ resources }: ResourceTableProps) {
   const { stars = {} } = usePageData();
   const counted = resources.map((resource) => ({ ...resource, stars: stars[resource.slug] }));
-  return <Table resources={counted.sort((a, b) => (b.stars || 0) - (a.stars || 0))} />;
+  return (
+    <div className="mt-7! overflow-x-auto">
+      <Table resources={counted.sort((a, b) => (b.stars || 0) - (a.stars || 0))} />
+    </div>
+  );
 }
 
 /** Every repository a table counts the stars of. */

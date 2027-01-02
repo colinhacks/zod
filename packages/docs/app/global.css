@@ -115,9 +115,12 @@ h1 {
 html .prose {
   @apply font-normal;
 
-  /* as every other last block has it: darjeeling's rule for tables comes after its rule for the last block */
-  & > table:last-child {
-    margin-bottom: 0;
+  /* a name longer than its line breaks, where it would widen a phone's page */
+  overflow-wrap: anywhere;
+
+  /* a table keeps its words whole, and scrolls in its own box */
+  table {
+    overflow-wrap: normal;
   }
 
   h2 {

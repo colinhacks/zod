@@ -20,13 +20,25 @@ const plainShell = {
   repository: {},
 };
 
-type Node = { type: string; lang?: string | null; children?: Node[] };
+type Node = { type: string; lang?: string | null; tagName?: string; value?: string; children?: Node[] };
 
 function remarkPlainShell() {
   return function rename(node: unknown) {
     const { type, lang, children } = node as Node;
     if (type === "code" && lang === "sh") (node as Node).lang = plainShell.name;
     for (const child of children ?? []) rename(child);
+  };
+}
+
+// `a`/`b`/`c` is one word to a browser, so a phone gets a place to wrap after each slash
+function rehypeSlashBreaks() {
+  return function visit(node: unknown) {
+    const { children = [] } = node as Node;
+    children.forEach(visit);
+    for (let i = children.length - 2; i > 0; i--) {
+      if (children[i].value !== "/" || children[i + 1].tagName !== "code") continue;
+      children.splice(i + 1, 0, { type: "element", tagName: "wbr", children: [] });
+    }
   };
 }
 
@@ -42,6 +54,6 @@ export async function mdxOptions(environment: Environment) {
   return {
     ...options,
     remarkPlugins: [remarkInclude, ...plugins, remarkUnwrapJsx],
-    rehypePlugins: (options.rehypePlugins ?? []).filter((plugin) => plugin !== rehypeSections),
+    rehypePlugins: [...(options.rehypePlugins ?? []).filter((plugin) => plugin !== rehypeSections), rehypeSlashBreaks],
   };
 }

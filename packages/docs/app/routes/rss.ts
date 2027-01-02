@@ -1,4 +1,5 @@
 import { stripBackticks } from "@/components/inline-code-title";
+import { BLOG_DESCRIPTION } from "@/lib/feed";
 import { posts } from "@/lib/source.server";
 
 const escapeXml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -20,7 +21,7 @@ export function loader() {
   <channel>
     <title>Zod Blog</title>
     <link>https://zod.dev/blog</link>
-    <description>Release announcements and engineering deep dives from Zod.</description>
+    <description>${BLOG_DESCRIPTION}</description>
     <language>en-us</language>
     <atom:link href="https://zod.dev/blog/rss.xml" rel="self" type="application/rss+xml"/>
 ${items.join("\n")}

@@ -2,13 +2,11 @@ import { BlogLayout } from "@/components/blog-layout";
 import { BlogToc } from "@/components/blog-toc";
 import { InlineCodeTitle, stripBackticks } from "@/components/inline-code-title";
 import { mdxComponents } from "@/components/mdx";
-import { type PageData, PageDataProvider } from "@/components/page-data";
 import site from "@/docs.config";
 import { formatDate } from "@/lib/format-date";
 import { pageTags } from "@/lib/meta";
-import { findPost, readContent } from "@/lib/source.server";
+import { findPost } from "@/lib/source.server";
 import { fetchStars } from "@/lib/stars.server";
-import { fetchTweets } from "@/lib/tweets.server";
 import { Link } from "darjeeling/components";
 import { loadPage } from "darjeeling/page";
 import type { Route } from "darjeeling/route";
@@ -23,9 +21,8 @@ export async function loader({ params }: Route.LoaderArgs) {
   const post = findPost(slug);
   if (!post) throw new Response("Not found", { status: 404 });
   const { path, title, description, author = "Colin McDonnell", date } = post;
-  const components: PageData = { tweets: await fetchTweets(await readContent(post)) };
   const stars = await fetchStars(["colinhacks/zod"]);
-  return { slug, path, title, description, author, date, components, stars: stars["colinhacks/zod"] };
+  return { slug, path, title, description, author, date, stars: stars["colinhacks/zod"] };
 }
 
 type PostProps = Route.ComponentProps<typeof loader>;
@@ -62,7 +59,7 @@ export default function Page({ loaderData }: PostProps) {
 }
 
 function BlogPost({ data }: { data: PostProps["loaderData"] }) {
-  const { path, title, author, date, components, stars } = data;
+  const { path, title, author, date, stars } = data;
   const [{ default: Content, toc }] = use(loadPage(path, "pages"));
   // h2s plus their h3s, except under Bug fixes where the h3s are long and numerous
   const sections = useMemo(() => {
@@ -90,9 +87,7 @@ function BlogPost({ data }: { data: PostProps["loaderData"] }) {
               <MetaLine author={author} date={date} />
             </div>
             <div className="prose blog-prose min-w-0 mt-8">
-              <PageDataProvider value={components}>
-                <Content components={mdxComponents} />
-              </PageDataProvider>
+              <Content components={mdxComponents} />
             </div>
             <footer className="mt-12 pt-6 border-t border-dk-border">
               <MetaLine author={author} date={date} />
