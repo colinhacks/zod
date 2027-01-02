@@ -217,6 +217,34 @@ test("re-registering same id silently overwrites", () => {
 
   // No error thrown, b now owns the id
   expect(reg._idmap.get("shared-id")).toBe(b);
+
+  reg.remove(a);
+  expect(z.toJSONSchema(reg).schemas["shared-id"]).toMatchObject({ type: "number" });
+});
+
+test("re-registering replaces the old id even when the metadata object is reused", () => {
+  const reg = z.registry<z.core.GlobalMeta>();
+  const schema = z.string();
+  const meta = { id: "first" };
+  reg.add(schema, meta);
+  meta.id = "second";
+  reg.add(schema, meta);
+  expect(Object.keys(z.toJSONSchema(reg).schemas)).toEqual(["second"]);
+
+  reg.add(schema, {});
+  expect(z.toJSONSchema(reg).schemas).toEqual({});
+});
+
+test.each([undefined, null, 42])("a non-string id (%s) cannot shadow a string id", (id) => {
+  const reg = z.registry<{ id?: any }>();
+  const schema = z.number();
+  reg.add(z.string(), { id: String(id) });
+  reg.add(schema, { id: "old" });
+  reg.add(schema, { id });
+  expect(reg.get(schema)).toStrictEqual({ id });
+  const { schemas } = z.toJSONSchema(reg);
+  expect(Object.keys(schemas)).toEqual([String(id)]);
+  expect(schemas[String(id)]?.type).toBe("string");
 });
 
 test("toJSONSchema throws on duplicate id across different schemas", () => {
