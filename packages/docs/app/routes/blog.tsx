@@ -1,10 +1,14 @@
 import { BlogLayout } from "@/components/blog-layout";
 import { InlineCodeTitle } from "@/components/inline-code-title";
+import site from "@/docs.config";
+import { BLOG_DESCRIPTION } from "@/lib/feed";
 import { formatDate } from "@/lib/format-date";
+import { pageTags } from "@/lib/meta";
 import * as server from "@/lib/source.server";
 import { fetchStars } from "@/lib/stars.server";
 import { Link } from "darjeeling/components";
 import type { Route } from "darjeeling/route";
+import { titleOf } from "darjeeling/site";
 
 export async function loader() {
   const stars = await fetchStars(["colinhacks/zod"]);
@@ -13,6 +17,16 @@ export async function loader() {
     posts: server.posts.map(({ url, title, description, date }) => ({ url, title, description, date })),
   };
 }
+
+export const meta = (): Route.MetaDescriptors =>
+  pageTags({
+    title: titleOf(site, "blog", "Blog"),
+    cardTitle: "Blog",
+    description: BLOG_DESCRIPTION,
+    address: "zod.dev/blog",
+    url: `${site.url}/blog`,
+    type: "website",
+  });
 
 export { feedLink as links } from "@/lib/feed";
 

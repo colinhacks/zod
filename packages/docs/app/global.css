@@ -115,9 +115,14 @@ h1 {
 html .prose {
   @apply font-normal;
 
-  /* as every other last block has it: darjeeling's rule for tables comes after its rule for the last block */
-  & > table:last-child {
-    margin-bottom: 0;
+  /* a name longer than a phone's line */
+  code:not(pre code, table code) {
+    @apply max-sm:wrap-anywhere;
+  }
+
+  /* a break after a slash, which even nowrap text would take */
+  wbr {
+    @apply sm:hidden;
   }
 
   h2 {

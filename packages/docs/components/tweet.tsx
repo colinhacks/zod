@@ -1,8 +1,16 @@
-import { usePageData } from "@/components/page-data";
-import { EmbeddedTweet, TweetNotFound } from "react-tweet";
+import { tweets } from "@/lib/tweets";
+import { useSyncExternalStore } from "react";
+import { EmbeddedTweet } from "react-tweet";
 
-/** A post from X, fetched when the site is built; X's own box for a missing post when it couldn't be. */
+const never = () => () => {};
+
+/** A post from X, drawn from its copy in lib/tweets.ts. */
 export function Tweet({ id }: { id: string }) {
-  const tweet = usePageData().tweets?.[id];
-  return tweet ? <EmbeddedTweet tweet={tweet} /> : <TweetNotFound />;
+  const tweet = tweets[id];
+  if (!tweet) throw new Error(`lib/tweets.ts has no post ${id}`);
+
+  // the embed prints local time, so hydration reads the built page's UTC time as local first
+  const hydrated = useSyncExternalStore(never, () => true, () => false);
+  const created_at = hydrated ? tweet.created_at : tweet.created_at.replace("Z", "");
+  return <EmbeddedTweet tweet={{ ...tweet, created_at }} />;
 }

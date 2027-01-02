@@ -14,7 +14,7 @@ export function Heading({ as: As, className = "", ...props }: ComponentPropsWith
       </Link>
       <LinkIcon
         aria-label="Link to section"
-        className="size-3.5 shrink-0 text-dk-muted-foreground opacity-0 transition-opacity peer-hover:opacity-100"
+        className="size-3.5 shrink-0 text-dk-muted-foreground opacity-0 transition-opacity peer-hover:opacity-100 max-sm:hidden"
       />
     </As>
   );
