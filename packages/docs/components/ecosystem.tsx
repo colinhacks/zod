@@ -461,7 +461,6 @@ export function Table(props: { resources: ZodResource[] }) {
             <td>
               <a href={resource.url}>
                 <code className="sm:whitespace-nowrap">
-                  {/* a phone can wrap a name after its scope too */}
                   {resource.name.split(/(?<=\/)/).flatMap((part, i) => (i ? [<wbr key={i} />, part] : part))}
                 </code>
               </a>

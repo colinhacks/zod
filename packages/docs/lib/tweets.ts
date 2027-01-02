@@ -1,10 +1,11 @@
-/** The posts from X a page can embed, by id, copied here since X no longer gives them to a build. */
+import type { Tweet } from "react-tweet/api";
+
+/** The posts pages embed, by id, kept here since X refuses to serve them to a build. */
 export const tweets = {
   "1865002498332795032": {
     id_str: "1865002498332795032",
     lang: "en",
-    // no zone, since the built page and the reader's browser must print the same time
-    created_at: "2024-12-06T11:57:00",
+    created_at: "2024-12-06T11:57:00Z",
     text: `A simple general purpose memoizer utility for TypeScript
 
 - lazily computes a value when accessed
@@ -30,4 +31,4 @@ I use this all the time for deferring initialization or expensive operations. un
       },
     ],
   },
-};
+} as unknown as Record<string, Tweet>;

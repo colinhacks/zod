@@ -1,12 +1,16 @@
 import { tweets } from "@/lib/tweets";
-import type { ComponentProps } from "react";
+import { useSyncExternalStore } from "react";
 import { EmbeddedTweet } from "react-tweet";
 
-type Post = ComponentProps<typeof EmbeddedTweet>["tweet"];
+const never = () => () => {};
 
 /** A post from X, drawn from its copy in lib/tweets.ts. */
 export function Tweet({ id }: { id: string }) {
-  const tweet = (tweets as Record<string, unknown>)[id];
+  const tweet = tweets[id];
   if (!tweet) throw new Error(`lib/tweets.ts has no post ${id}`);
-  return <EmbeddedTweet tweet={tweet as Post} />;
+
+  // the embed prints local time, so hydration reads the built page's UTC time as local first
+  const hydrated = useSyncExternalStore(never, () => true, () => false);
+  const created_at = hydrated ? tweet.created_at : tweet.created_at.replace("Z", "");
+  return <EmbeddedTweet tweet={{ ...tweet, created_at }} />;
 }

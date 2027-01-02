@@ -30,7 +30,7 @@ function remarkPlainShell() {
   };
 }
 
-// `a`/`b`/`c` is one word to a browser, so a phone gets a place to wrap after each slash
+// a browser won't wrap `a`/`b` after its slash
 function rehypeSlashBreaks() {
   return function visit(node: unknown) {
     const { children = [] } = node as Node;
