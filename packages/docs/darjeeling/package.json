@@ -1,0 +1,162 @@
+{
+  "name": "darjeeling",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A docs site in one Vite plugin: MDX pages in, static files out.",
+  "type": "module",
+  "exports": {
+    "./style.css": "./dist/style.css",
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./collections": {
+      "types": "./dist/collections.d.ts",
+      "default": "./dist/collections.js"
+    },
+    "./mdx": {
+      "types": "./dist/mdx/index.d.ts",
+      "default": "./dist/mdx/index.js"
+    },
+    "./remark-sections": {
+      "types": "./dist/mdx/remark-sections.d.ts",
+      "default": "./dist/mdx/remark-sections.js"
+    },
+    "./search": {
+      "types": "./dist/search/index.d.ts",
+      "default": "./dist/search/index.js"
+    },
+    "./diagnostics": {
+      "types": "./dist/mdx/diagnostics.d.ts",
+      "default": "./dist/mdx/diagnostics.js"
+    },
+    "./shell": {
+      "types": "./dist/components/shell.d.ts",
+      "default": "./dist/components/shell.js"
+    },
+    "./document": {
+      "types": "./dist/components/document.d.ts",
+      "default": "./dist/components/document.js"
+    },
+    "./components": {
+      "types": "./dist/components/index.d.ts",
+      "default": "./dist/components/index.js"
+    },
+    "./chrome": {
+      "types": "./dist/components/chrome.d.ts",
+      "default": "./dist/components/chrome.js"
+    },
+    "./site": {
+      "types": "./dist/site.d.ts",
+      "default": "./dist/site.js"
+    },
+    "./page": {
+      "types": "./dist/page.d.ts",
+      "default": "./dist/page.js"
+    },
+    "./page.server": {
+      "types": "./dist/page.server.d.ts",
+      "default": "./dist/page.server.js"
+    },
+    "./routes": {
+      "types": "./dist/routes.d.ts",
+      "default": "./dist/routes.js"
+    },
+    "./route": {
+      "types": "./dist/route.d.ts",
+      "default": "./dist/route.js"
+    },
+    "./og": {
+      "types": "./dist/og.d.ts",
+      "default": "./dist/og.js"
+    },
+    "./sections": {
+      "types": "./dist/sections.d.ts",
+      "default": "./dist/sections.js"
+    }
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_LICENSES"
+  ],
+  "dependencies": {
+    "@base-ui/react": "1.8.0",
+    "@mdx-js/mdx": "3.1.1",
+    "@radix-ui/react-accordion": "1.3.1",
+    "@radix-ui/react-collapsible": "1.2.1",
+    "@radix-ui/react-tabs": "1.2.1",
+    "@shikijs/transformers": "4.4.3",
+    "@shikijs/twoslash": "4.4.3",
+    "@types/mdx": "2.0.14",
+    "@vercel/og": "0.11.1",
+    "@vitejs/plugin-react": "6.3.0",
+    "estree-util-value-to-estree": "3.5.0",
+    "github-slugger": "2.0.0",
+    "hast-util-to-estree": "3.1.3",
+    "js-yaml": "4.3.2",
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm": "3.1.0",
+    "mdast-util-mdx": "3.0.0",
+    "mdast-util-to-hast": "13.2.2",
+    "mdast-util-to-markdown": "2.2.4",
+    "next-themes": "0.4.6",
+    "npm-to-yarn": "3.2.0",
+    "remark-gfm": "4.0.1",
+    "scroll-into-view-if-needed": "3.2.1",
+    "shiki": "4.4.3",
+    "twoslash": "0.3.9",
+    "typescript": "6.0.3",
+    "unist-util-visit": "5.2.0",
+    "vfile": "6.0.3",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0",
+    "vite": "^8.3.7"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "node build.mjs",
+    "sync": "node src/sync.mjs",
+    "test": "node test/setup.mjs && node --test test/*.test.mjs"
+  },
+  "bin": {
+    "darjeeling-check-links": "./dist/check-links.mjs",
+    "darjeeling-check-headings": "./dist/check-headings.mjs",
+    "darjeeling-check-routes": "./dist/check-routes.mjs",
+    "darjeeling-comments": "./dist/comments-cli.js"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/hast": "3.0.5",
+    "@types/js-yaml": "4.0.9",
+    "@types/node": "^26.3.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "puppeteer": "25.3.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0",
+    "vite": "8.3.8"
+  },
+  "sideEffects": [
+    "./dist/style.css"
+  ],
+  "devEngines": {
+    "packageManager": {
+      "name": "nub",
+      "version": "^0.10.0",
+      "onFail": "ignore"
+    }
+  },
+  "overrides": {
+    "shiki": "4.4.3",
+    "@shikijs/types": "4.4.3",
+    "@shikijs/core": "4.4.3"
+  }
+}

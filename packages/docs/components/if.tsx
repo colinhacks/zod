@@ -1,5 +1,3 @@
-"use client";
-
 export function If(props: { groupId: string; values: string[]; children: any }) {
   if (typeof window === "undefined") return null;
   // read key from localstorage

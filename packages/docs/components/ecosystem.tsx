@@ -1,4 +1,4 @@
-import { fetchStars } from "@/loaders/stars";
+import { usePageData } from "@/components/page-data";
 import type React from "react";
 
 interface ZodResource {
@@ -477,36 +477,47 @@ type ResourceTableProps = {
   resources: ZodResource[];
 };
 
-async function ResourceTable({ resources }: ResourceTableProps) {
-  await fetchStars(resources);
-
-  return <Table resources={resources} />;
+function ResourceTable({ resources }: ResourceTableProps) {
+  const { stars = {} } = usePageData();
+  const counted = resources.map((resource) => ({ ...resource, stars: stars[resource.slug] }));
+  return <Table resources={counted.sort((a, b) => (b.stars || 0) - (a.stars || 0))} />;
 }
 
-export async function ApiLibraries() {
+/** Every repository a table counts the stars of. */
+export const resourceSlugs = [
+  apiLibraries,
+  formIntegrations,
+  zodToXConverters,
+  xToZodConverters,
+  mockingLibraries,
+  poweredByZodProjects,
+  zodUtilities,
+].flatMap((resources) => resources.map((resource) => resource.slug));
+
+export function ApiLibraries() {
   return <ResourceTable resources={apiLibraries} />;
 }
 
-export async function FormIntegrations() {
+export function FormIntegrations() {
   return <ResourceTable resources={formIntegrations} />;
 }
 
-export async function ZodToX() {
+export function ZodToX() {
   return <ResourceTable resources={zodToXConverters} />;
 }
 
-export async function XToZod() {
+export function XToZod() {
   return <ResourceTable resources={xToZodConverters} />;
 }
 
-export async function MockingLibraries() {
+export function MockingLibraries() {
   return <ResourceTable resources={mockingLibraries} />;
 }
 
-export async function PoweredByZod() {
+export function PoweredByZod() {
   return <ResourceTable resources={poweredByZodProjects} />;
 }
 
-export async function ZodUtilities() {
+export function ZodUtilities() {
   return <ResourceTable resources={zodUtilities} />;
 }

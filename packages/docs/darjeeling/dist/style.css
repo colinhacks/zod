@@ -1,0 +1,4111 @@
+@import 'tailwindcss';
+@import './base.css';
+@import './twoslash.css';
+
+@theme inline {
+  --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+/* The left table of contents shows from 64rem (1024px), not Tailwind's 80rem: the layout
+   switches the table of contents, its popover and the article's padding at `xl`, and the page with
+   its table of contents is now only `--dk-column` + 20.75rem (60.75rem at 40rem), so at 80rem a
+   window that is not full width, or zoomed to 110%, fell to the tablet layout with room to spare.
+   Nothing else on the page uses `xl`. */
+@theme {
+  --breakpoint-xl: 64rem;
+}
+
+/* darjeeling: the stylesheet of a docs site. A site imports it first in its own global.css and
+   then sets its colours: the `--color-dk-*` variables of base.css for both
+   themes (`:root` and `.dark`), and `--dk-accent`, the brand colour that marks links, the open Twoslash name
+   and the selection. Inline code and the table of contents' code chips are a
+   wash of the text's own grey (`--dk-code-tint`), and the washes are variables too, for a palette
+   that wants them lighter or stronger. Everything else here is the docs sites' shared rules:
+   the layout follows zod.dev
+   (ruled h1 and h2, borderless inline code, mono tab labels), with a reading measure, quiet
+   collapsibles, code that never scrolls sideways and one cursor per kind of thing. */
+
+@source './';
+/* The dev-mode comments overlay and its CLI never reach a built page, so no word in them may become a
+   class in a site's production CSS. */
+@source not './comments';
+@source not './comments-cli.js';
+
+:root {
+  /* The brand colour, used for washes and rules; `--color-dk-primary` is the accent where it
+     carries text, so a light theme can darken it for contrast on white. */
+  --dk-accent: hsl(46, 97%, 52%);
+  --dk-warn: #b45309;
+  /* Inline code, the table of contents' code chips and code in a summary are a wash of this colour,
+     the text's own grey, not of the accent: on the accent's 13% wash, inline code was hard to read:
+     a murky olive
+     chip on the dark page, and a size too small. The washes are shares of it. */
+  --dk-code-tint: var(--color-dk-foreground);
+  --dk-wash-code: 9%;
+  --dk-wash-toc: 8%;
+  --dk-wash-toc-hover: 11%;
+  --dk-wash-toc-active: 14%;
+  --dk-wash-summary: 7%;
+  --dk-wash-selection: 35%;
+  /* Body text is the text's colour a step toward the background, so headings, bold lead phrases and
+     inline code, in the headings' colour, stand above it; quieter text (a collapsible's body, the
+     lede, the subheader) takes the muted grey, the third step. On Reylo's greys the body is 78% on 5.5% by night (11.4:1) and 24% on
+     white by day (10.7:1), and the muted grey 63% and 40% (7.4:1 and 5.7:1), all WCAG AA. */
+  --dk-prose-share: 90%;
+  --dk-prose: color-mix(in srgb, var(--color-dk-foreground) var(--dk-prose-share), var(--color-dk-background));
+  --dk-quiet: var(--color-dk-muted-foreground);
+  /* The name over a list: a group of pages, "On this page". Its entries are the muted grey, so in
+     that grey too it read as one more of them, only smaller; it takes the headings' colour. */
+  --dk-label: var(--color-dk-headings, var(--color-dk-foreground));
+  /* The dotted rule under a name with a Twoslash popup, as a share of the code's colour. */
+  --dk-hover-rule: 40%;
+  /* The "Leave a star!" note under the GitHub link. */
+  --dk-star: var(--color-dk-primary);
+  --dk-popover-shadow: 0 8px 24px -8px rgb(15 23 42 / 0.18);
+  /* The one column of prose, headings, code, tab groups and tables ("The reading measure"). */
+  --dk-column: 40rem;
+  /* Architectural drafting-plate surfaces and 6px corner-bracket marks (`currentColor`). */
+  --dk-plate: color-mix(in oklab, var(--color-dk-foreground) 3%, var(--color-dk-background));
+  --dk-plate-bar: color-mix(in oklab, var(--color-dk-foreground) 5.5%, var(--color-dk-background));
+  /* Toward the background, not the border, whose default is translucent: a corner is two strokes, and
+     a see-through colour shows stronger where they overlap. */
+  --dk-tick: color-mix(in srgb, var(--color-dk-muted-foreground) 55%, var(--color-dk-background));
+  --dk-tick-hover: color-mix(in oklab, var(--dk-accent) 82%, var(--color-dk-primary));
+  --dk-corner-marks:
+    linear-gradient(currentColor, currentColor) 0 0 / 6px 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 0 / 1.5px 6px no-repeat,
+    linear-gradient(currentColor, currentColor) 100% 0 / 6px 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 100% 0 / 1.5px 6px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 100% / 6px 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 100% / 1.5px 6px no-repeat,
+    linear-gradient(currentColor, currentColor) 100% 100% / 6px 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 100% 100% / 1.5px 6px no-repeat;
+  /* Terminal transcripts: dimmed default output, SGR 2 faint text, and quieter `$ ` / `> ` prompt,
+     keeping contrast on the card while staying clearly distinct at each step. */
+  --dk-term-out: hsl(0, 0%, 42%);
+  --dk-term-out-dim: hsl(0, 0%, 60%);
+  --dk-term-dim: hsl(0, 0%, 50%);
+  --dk-term-prompt: hsl(0, 0%, 52%);
+}
+
+.dark {
+  --dk-warn: #e0a040;
+  --dk-plate: color-mix(in oklab, black 35%, var(--color-dk-background));
+  --dk-plate-bar: color-mix(in oklab, var(--color-dk-foreground) 3.5%, var(--dk-plate));
+  --dk-tick-hover: var(--dk-accent);
+  --dk-popover-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --dk-term-out: hsl(0, 0%, 58%);
+  --dk-term-out-dim: hsl(0, 0%, 40%);
+  --dk-term-dim: hsl(0, 0%, 52%);
+  --dk-term-prompt: hsl(0, 0%, 46%);
+}
+
+.dk-star {
+  color: var(--dk-star);
+}
+
+
+/* ── Prose, after zod.dev ────────────────────────────────────────────────── */
+
+.prose {
+  --tw-prose-body: var(--dk-prose);
+  --tw-prose-headings: var(--color-dk-headings);
+  --tw-prose-links: var(--dk-prose);
+  --tw-prose-code: var(--color-dk-headings);
+  /* Bold text takes the headings' colour, so the lead phrase of each item in a feature list
+     stands out from the item's text. */
+  --tw-prose-bold: var(--color-dk-headings);
+}
+
+/* zod.dev rules the title off from the page, as it does every h2. */
+#dk-page h1 {
+  color: var(--color-dk-headings);
+  letter-spacing: -0.02em;
+  border-bottom: 1px solid var(--color-dk-border);
+  @apply pb-3;
+}
+
+/* A quiet hairline pill beside a page's h1 (such as `Preview` on a preview dialect's page),
+   sized on a whole-pixel line so its label sits optically centred in the pill and the pill sits
+   level with the heading's capitals. */
+#dk-page h1 .dk-title-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-inline-start: 0.625rem;
+  padding: 4px 9px 3px;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 999px;
+  font-family: var(--font-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: 0.01em;
+  color: var(--color-dk-muted-foreground);
+  vertical-align: middle;
+  /* Lifted 3.5px to centre on the 30px h1's cap band (measured +2.55px low at -1px, ink-align.mjs). */
+  translate: 0 -3.5px;
+  white-space: nowrap;
+}
+
+/* The subheader under the title, the page's first element (`<p className="dk-subheader">`, which
+   can hold inline code where the frontmatter's description cannot): 1.125rem in the
+   quieter colour, with 2rem under it before the first paragraph, where it had 1.25rem, the gap
+   between two paragraphs. */
+#dk-page .prose .dk-subheader {
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--color-dk-muted-foreground);
+  margin-bottom: 2rem;
+}
+
+/* A feature list (`<div className="dk-features">` around a list): square bullets in the muted
+   colour, each item opening with an emoji and a bold lead phrase (Reylo's, 2026-10-20). */
+#dk-page .prose .dk-features ul {
+  list-style-type: square;
+}
+
+#dk-page .prose .dk-features li::marker {
+  color: var(--color-dk-muted-foreground);
+}
+
+/* The page opens with its first paragraph right under the title. The body is a flex item, so its
+   first child's margin does not collapse into the page's 1rem gap; without this the two add up. */
+#dk-page .prose > :first-child {
+  margin-top: 0;
+}
+
+html .prose {
+  font-weight: 400;
+
+  /* An h2 opens a section: larger, ruled off the section above. An h3 is a step inside it. */
+  h2 {
+    color: var(--color-dk-headings);
+    border-bottom: 1px solid var(--color-dk-border);
+    font-size: 1.75rem;
+    font-weight: 650;
+    line-height: 1.25;
+    /* 5rem above, where it was 4rem. */
+    @apply py-3;
+    margin-top: 5rem;
+    letter-spacing: -0.02em;
+  }
+
+  /* An h3 is a step inside a section: smaller than an h2, and ruled across the column by a hairline
+     fainter than the h2's rule. A short bar of the accent under the first letters came first; the
+     hairline was chosen over it from ten treatments (a leader line, an accent underline, a gold bar,
+     section numbers, a bar in the margin, a highlighter, a fading rule, amber text, heavier type,
+     this hairline). The rule hangs below the heading's box, which keeps its height, so the
+     link icon and the copy button stay centred on its text; the margin under the heading makes
+     room for it. */
+  & > h3 {
+    color: var(--color-dk-headings);
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.4;
+    /* 3.25rem above, where it was 2.5rem (as the h2's, above). */
+    margin-top: 3.25rem;
+    margin-bottom: calc(0.6em + 0.5rem);
+  }
+
+  /* An h3 straight under an h2 (a dialect page's Parameters and Placeholders) keeps close to it,
+     instead of taking an h3's whole space above. */
+  & > h2 + h3 {
+    margin-top: 1.75rem;
+  }
+
+  & > h3::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.5rem;
+    height: 1px;
+    background-color: color-mix(in oklab, var(--color-dk-border) 80%, transparent);
+    pointer-events: none;
+  }
+
+  /* A heading that names a code token (a member of an API, a key of a config file, an extension)
+     sets it as inline code, wash and all. */
+  h2 code,
+  h3 code {
+    font-size: 0.86em;
+    font-weight: 600;
+  }
+
+  /* The link icon sits in the margin to the left of the heading, shown while the heading is
+     hovered (below); the button that copies the section as Markdown sits at the right end of its
+     line, always visible, as on Motherload's docs. */
+  .dk-heading {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    scroll-margin-top: 7rem;
+  }
+
+  .dk-heading-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .dk-copy-section {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 0.3125rem;
+    border-radius: 0.375rem;
+    color: color-mix(in oklab, var(--color-dk-muted-foreground) 60%, transparent);
+    transition: color 120ms, background-color 120ms;
+  }
+
+  .dk-copy-section:hover {
+    color: var(--color-dk-foreground);
+    background-color: var(--color-dk-accent);
+  }
+
+  /* The icon's centre sits on the centre of the heading's lowercase letters (its x-height), not on
+     the centre of its box or of its capitals: a heading is mostly lowercase, and an icon centred on
+     the capitals read as sitting high. The offset is in the heading's
+     em, and one value holds for both sizes: measured, it puts the icon within 0.05px of the
+     x-height's centre in an h2 (28px, its rule's padding below the text included) and an h3
+     (19.2px), and within a pixel of the centre of an inline-code heading's chip. */
+  .dk-anchor {
+    position: absolute;
+    left: -1.75rem;
+    top: calc(50% + 0.0675em);
+    translate: 0 -50%;
+    display: inline-flex;
+    padding: 0.25rem;
+    border-radius: 0.25rem;
+    color: color-mix(in oklab, var(--color-dk-muted-foreground) 55%, transparent);
+    opacity: 0;
+    transition: color 120ms, opacity 150ms;
+  }
+
+  .dk-anchor:hover {
+    color: var(--color-dk-muted-foreground);
+  }
+
+  /* The icon is hidden until the reader hovers anywhere on the heading's row (the icon itself
+     included), and shown while the button has keyboard focus, so Tab still reaches it. Opacity
+     alone hides it: the button keeps its place and stays focusable, and nothing moves when it
+     fades in. A device without hover (a phone) shows it always, since nothing there could reveal
+     it. */
+  .dk-heading:hover .dk-anchor,
+  .dk-anchor:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .dk-anchor {
+      opacity: 1;
+    }
+  }
+
+  /* Below md the page's margin is narrower than the icon, which would be cut off at the window's
+     edge: the icon joins the copy button at the right end of the line, still shown on hover and
+     focus, and always on a device without hover. */
+  @media (width < 48rem) {
+    .dk-anchor {
+      position: static;
+      translate: none;
+      order: 2;
+      margin-inline-end: -0.5rem;
+      padding: 0.3125rem;
+    }
+
+    .dk-copy-section {
+      order: 3;
+    }
+  }
+
+  /* Links keep the text colour; the yellow is the rule beneath the word. */
+  a:not(.not-prose a) {
+    font-weight: 500;
+    text-decoration-line: underline;
+    text-decoration-color: var(--dk-accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  a:not(.not-prose a):hover {
+    color: var(--color-dk-primary);
+  }
+
+  /* Inline code: no outline, a grey chip (the reading measure, below, sets its size). */
+  :where(code):not(:where(pre code, [class~='not-prose'], [class~='not-prose'] *)) {
+    border: none;
+    background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-code), transparent);
+  }
+
+  button[role='tab'] {
+    @apply font-mono text-xs font-medium;
+  }
+
+  td > p:first-child {
+    margin-top: 0;
+  }
+
+  td > p:last-child {
+    margin-bottom: 0;
+  }
+
+  th {
+    color: var(--color-dk-headings);
+  }
+}
+
+/* The setup accordions: a quiet list, one hairline between items. */
+#dk-page .prose [data-accordion-item] h3,
+#dk-page .prose h3.not-prose {
+  margin: 0;
+}
+
+/* The table of contents sits on the left, beside the text it indexes. */
+#dk-toc a[data-active='true'] {
+  color: var(--color-dk-headings);
+}
+
+/* Its entries are half a point larger than `text-sm`'s 14px, in the same 20px line, so the list keeps
+   its height: each entry is still 32px from the next (its `py-1.5`), and the half point comes
+   out of the leading around the text, so the sidebar takes the same total height. A line height that grew with the text would add 0.71px per entry, which the padding
+   could take back only to within a fraction of a pixel, as the first entry is padded only below
+   and the last only above. */
+#dk-toc > .overflow-auto a {
+  font-size: 0.90625rem;
+  line-height: 1.25rem;
+}
+
+/* The whole column scrolls as one, the logo, "On this page" and the GitHub link with the list,
+   rather than the list alone between them: the list has a scroll and fade of its own, which these
+   turn off. (`#dk-toc > .overflow-auto` outranks its `overflow-auto` and `mask-[…]`.) */
+#dk-toc {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+#dk-toc > .overflow-auto {
+  flex: none;
+  min-height: auto;
+  overflow: visible;
+  padding-block: 1.25rem;
+  mask-image: none;
+}
+
+/* Centered dot separating grouped sections on the TOC's vertical rail (`separator: true` or `[toc-sep]`). */
+.dk-toc-sep {
+  display: block;
+  height: 22px;
+  line-height: 0;
+  pointer-events: none;
+}
+
+.dk-toc-sep circle {
+  fill: color-mix(in oklab, var(--color-dk-foreground) 18%, transparent);
+}
+
+/* A code token in the table of contents (and in its popover below xl) is a chip, like inline code
+   in the text but on a fainter wash, so the list stays quieter than the page. Each
+   entry has the `prose` class, which would otherwise paint the text's own wash and colour here. The
+   chip takes its entry's colour; the active entry's chip takes a stronger wash. */
+#dk-toc code,
+[data-toc-popover] code {
+  border: none;
+  border-radius: 0.375rem;
+  /* Inline, its padding grows no line box, so the chip can breathe without moving the entries. */
+  padding: 0.1875rem 0.375rem;
+  font-size: 0.9em;
+  /* Its own line box is no taller than its text, so a chip never makes its entry taller than the
+     others: in the 20px line of 14.5px text, the mono's line at the inherited height grew each code
+     entry to 33px. */
+  line-height: 1;
+  color: inherit;
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc), transparent);
+  transition: background-color 120ms;
+}
+
+#dk-toc a:hover code,
+[data-toc-popover] a:hover code {
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc-hover), transparent);
+}
+
+#dk-toc a[data-active='true'] code,
+[data-toc-popover] a[data-active='true'] code {
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc-active), transparent);
+}
+
+/* A heading that names its file or command, `## Schema <code className="dk-aside">schema.sql</code>`,
+   keeps the name on the left of its entry and the code at the right edge, in the chip, a small gap
+   between them should the entry run long. */
+#dk-toc a:has(> code.dk-aside),
+[data-toc-popover] a:has(> code.dk-aside) {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+#dk-toc a > code.dk-aside,
+[data-toc-popover] a > code.dk-aside {
+  flex: none;
+  margin-left: auto;
+}
+
+/* The note under the opening paragraph (`<p className="dk-lede">`): italic and muted, with its
+   emphasis set upright so it still stands out inside the italic, as on Motherload's docs. */
+#dk-page .prose .dk-lede {
+  font-style: italic;
+  color: var(--color-dk-muted-foreground);
+}
+
+#dk-page .prose .dk-lede em {
+  font-style: normal;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--dk-accent) var(--dk-wash-selection), transparent);
+}
+
+/* ── Twoslash hovers ─────────────────────────────────────────────────────────
+   A `ts twoslash` block shows the editor's hover for each name. The token whose
+   popup is open takes the links' yellow rule; the popup is one plain card with
+   the type as its text, not a code card (border, copy button) inside a card. */
+
+/* A quick fade: twoslash.css's 300ms one trails the popup. Every name that has a popup keeps its dotted
+   rule, not only while the pointer is over the block, so a reader sees which names can be hovered
+   (Motherload's docs do the same). Its cursor is the code's text cursor (Cursors, at the end).
+   The token is a button, which lays out as an inline block whatever its `display`, so its 1px rule
+   made every line holding one 1px taller than the rest (23.1px against 22.1px), so a block given
+   `maxLines` scrolled early; the negative margin takes the rule back out of the line's height. */
+.twoslash .twoslash-hover {
+  transition: border-color 80ms;
+  border-bottom-color: color-mix(in oklab, currentColor var(--dk-hover-rule), transparent);
+  margin-bottom: -1px;
+}
+
+/* The open token's rule is 2px, drawn as its 1px border plus a 1px shadow under it: a thicker
+   border would push the line down by a pixel while the popup is open. */
+.twoslash .twoslash-hover[data-popup-open] {
+  border-bottom-style: solid;
+  border-bottom-color: var(--dk-accent);
+  box-shadow: 0 1px 0 var(--dk-accent);
+}
+
+/* Base UI's positioner, the popup's parent, carries no z-index, so a `^?` card (relative, z-index 8)
+   painted over an open popup; the popup's own z-50 sits inside the positioner and does nothing. */
+[role='presentation']:has(> .dk-twoslash-popover) {
+  z-index: 50;
+}
+
+/* The popup appears in 60ms and goes at once (twoslash.css: 100ms each way). */
+.dk-twoslash-popover[data-open] {
+  animation-duration: 60ms;
+}
+
+.dk-twoslash-popover[data-closed] {
+  animation: none;
+}
+
+.dk-twoslash-popover {
+  box-shadow: var(--dk-popover-shadow);
+}
+
+.dk-twoslash-popover figure.shiki,
+.twoslash-query-line figure.shiki {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.dk-twoslash-popover figure.shiki > div:has(> .dk-code-copy),
+.twoslash-query-line figure.shiki > div:has(> .dk-code-copy) {
+  display: none;
+}
+
+.dk-twoslash-popover figure.shiki [role='region'],
+.twoslash-query-line figure.shiki [role='region'] {
+  padding-block: 0;
+}
+
+.dk-twoslash-popover figure.shiki .line,
+.twoslash-query-line figure.shiki .line {
+  padding-inline: 0;
+}
+
+/* A method's signature or a long type is one line: wrap it inside the popup or the query's card
+   instead of scrolling, between tokens (`break-word` breaks inside a word only when the word alone
+   is wider than the card), and a wrapped line hangs two characters in from its own indent, as a
+   code block's does (Code never scrolls sideways, below; mdx/hanging-indent.ts marks the popup's
+   lines). `anywhere` cut `string` and `number` in half in a narrow card on a phone. */
+.dk-twoslash-popover figure.shiki pre,
+.twoslash-query-line figure.shiki pre {
+  width: auto;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* The hover popup is portaled out of the page, so the page's hanging indent does not reach it. */
+.dk-twoslash-popover figure.shiki pre .line {
+  padding-inline-start: calc(var(--indent, 0ch) + 2ch);
+  text-indent: calc(-1 * (var(--indent, 0ch) + 2ch));
+}
+
+.dk-twoslash-popover figure.shiki pre .line * {
+  text-indent: 0;
+}
+
+/* A pinned `^?` popup keeps clear of the lines around it: the next line was cramped 4px under
+   its card. The card sits 8px under the name it points at (the gap its
+   arrow spans) and 14px above the next line. A pinned error card (below) does the same. */
+.twoslash .twoslash-query-line,
+figure.shiki .dk-error-line {
+  padding-bottom: 0.875rem;
+}
+
+.dk-twoslash-popover .twoslash-popup-docs {
+  border-top: 1px solid var(--color-dk-border);
+  padding-top: 8px;
+  color: var(--color-dk-muted-foreground);
+}
+
+/* A `^?` query shows the hover's card inline, under the line it asks about. The card is as wide as
+   its type, up to the block's width, not the hover popup's fixed 20rem, which cut a long type off
+   at the card's edge; the type wraps inside it (above). */
+:is(.twoslash-query-line, .dk-error-line) .twoslash-popup-container {
+  width: fit-content;
+  max-width: 100%;
+  margin-right: 0;
+  padding: 0.375rem 0.75rem;
+}
+
+/* A query is the last line of its block, and Twoslash leaves the empty line its `^?` comment was
+   on below the card: hide that line, so the block ends at the card plus its padding. */
+figure.shiki code > :is(.twoslash-query-line, .dk-error-line) + .line:last-child:not(:has(span:not(:empty))) {
+  display: none;
+}
+
+/* ── Pinned error cards ──────────────────────────────────────────────────────
+   An error in a code block is drawn as the editor draws it, a red squiggle under
+   its exact range, and its message, with its source after it (`reylo(6)`,
+   `ts(2339)`), in the `^?` card, pinned under the range's last line in space it
+   opens there (mdx/diagnostics.ts). The card never covers the code, and every
+   line of the block stays readable. It replaces Twoslash's line of red text
+   under the line. */
+
+/* The squiggle: Twoslash's red, wavy, under the range's own characters, leading spaces included. */
+#dk-page figure.shiki :is(.twoslash-error, .dk-error) {
+  text-decoration: wavy underline var(--color-twoslash-error-foreground);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  padding-bottom: 0;
+}
+
+/* The card's line starts where the code does, so its spaces put the arrow under the range's column;
+   the card stops at the block's right edge, and its message wraps inside it, between words. */
+#dk-page figure.shiki .dk-error-line {
+  padding-inline: var(--padding-left, 1rem) var(--padding-right, 1rem);
+}
+
+#dk-page figure.shiki .dk-error-line > span:first-child {
+  flex-shrink: 0;
+}
+
+#dk-page figure.shiki .dk-error-line .twoslash-popup-container {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+#dk-page figure.shiki .dk-error-text {
+  display: block;
+  font-size: var(--dk-code-size, 13px);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* The message in the code's own colour, its source quieter, as the editor's hover writes them. */
+#dk-page figure.shiki .dk-error-text .dk-error-message {
+  color: var(--color-dk-popover-foreground);
+}
+
+#dk-page figure.shiki .dk-error-text .dk-error-source {
+  color: var(--color-dk-muted-foreground);
+}
+
+/* ── Twoslash completions ────────────────────────────────────────────────────
+   A `^|` query shows the editor's suggestions at the caret. twoslash.css draws them
+   as a 20rem card with 8px of padding, which opened a 50px gap under a line for
+   one name, and the list took the colour of the token it sits in. It is drawn as an editor's
+   suggestion list instead: as wide as its names, close under the caret, with
+   the first name selected and the typed letters in the accent. */
+
+/* base.css colours every span in a code block from Shiki's variables, which the list's spans
+   inherited from the token the caret is in; set here, the list's own colours win in both themes. */
+/* Twoslash's own completion list (@shikijs/twoslash, style-rich.css): a plain box 240px wide, its
+   entries at 0.8rem, 1em apart and 4px between, the icon and the untyped part of a name gray and the
+   typed part in the text's colour, no entry highlighted. */
+.twoslash-completion-list {
+  --shiki-light: var(--color-dk-popover-foreground);
+  --shiki-dark: var(--color-dk-popover-foreground);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 240px;
+  /* Out of the line's width, so the text after the caret stays where it is. */
+  margin-right: -100vw;
+  margin-block: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 4px;
+  font-size: 0.8rem;
+  line-height: 1em;
+}
+
+.twoslash-completion-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  overflow: hidden;
+  padding: 0;
+  line-height: 1em;
+  font-size: inherit;
+}
+
+.twoslash-completion-list .twoslash-completions-unmatched {
+  --shiki-light: var(--color-dk-muted-foreground);
+  --shiki-dark: var(--color-dk-muted-foreground);
+}
+
+.twoslash-completion-list .twoslash-completions-icon {
+  --shiki-light: var(--color-dk-muted-foreground);
+  --shiki-dark: var(--color-dk-muted-foreground);
+  width: 1em;
+  flex: none;
+}
+
+/* The caret: the accent, as the editor draws its own. */
+.twoslash-completion-cursor::before {
+  height: 1.3em;
+  background-color: var(--dk-accent);
+}
+
+/* ── Code never scrolls sideways ─────────────────────────────────────────────
+   The page keeps every line of code within 90 characters, which fit the column
+   at every desktop width. Where they do not (a phone, a narrow window), a long
+   line wraps at the block's edge instead of scrolling, and a wrapped line's
+   continuation hangs two characters in from the line's own indent (which
+   mdx/hanging-indent.ts sets as `--indent` on each line), so it reads as one line.
+   components/codeblock.tsx sizes the <pre> to its longest line (`w-max`) inside a scrolling
+   region; here it takes the region's width. */
+#dk-page figure.shiki pre {
+  width: auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#dk-page figure.shiki > [role='region'] {
+  overflow-x: hidden;
+}
+
+#dk-page figure.shiki[data-full] > [role='region'] {
+  max-height: none;
+}
+
+#dk-page figure.shiki pre .line {
+  padding-inline-start: calc(var(--padding-left, 1rem) + var(--indent, 0ch) + 2ch);
+  text-indent: calc(-1 * (var(--indent, 0ch) + 2ch));
+}
+
+/* An empty line keeps a line's height: Shiki writes it as an empty element, or one holding an
+   empty span (a blank line of a ```text block), which the wrapping above draws 0px tall, so the
+   blank lines between the agent instructions' paragraphs vanished. The zero-width space is not
+   text, so a copy of the block is unchanged. */
+#dk-page figure.shiki pre .line:is(:empty, :has(> span:only-child:empty))::after {
+  content: '\200b';
+}
+
+/* A code font may draw `->>`, `=>` and `!=` as single glyphs; code shows the characters typed. */
+pre,
+code {
+  font-variant-ligatures: none;
+}
+
+/* A query's card sets its type flush with its padding; a wrapped line of the type hangs under it. */
+#dk-page .twoslash-query-line figure.shiki {
+  --padding-left: 0rem;
+  --padding-right: 0rem;
+}
+
+/* The hanging indent is the line's own; the hover tokens and the query cards inside it inherit
+   `text-indent`, and an inline block would take it as its own first-line indent. */
+#dk-page figure.shiki pre .line * {
+  text-indent: 0;
+}
+
+/* ── Terminal transcripts (mdx/terminal.ts) ──────────────────────────────────
+   A terminal or shell block with `$ ` prompts wraps each prompt in `.dk-prompt` (unselectable and
+   omitted on copy) and marks output lines `.dk-term-out`. Plain output spans carry no inline
+   `--shiki-*` foreground so they inherit `--dk-term-out`, while ANSI-colored or grammar-colored
+   spans override `--shiki-light` / `--shiki-dark` inline and stay vivid in both themes. */
+.shiki:not(.not-darjeeling-codeblock *) code .dk-prompt {
+  -webkit-user-select: none;
+  user-select: none;
+  color: var(--dk-term-prompt);
+  --shiki-light: var(--dk-term-prompt);
+  --shiki-dark: var(--dk-term-prompt);
+}
+
+.shiki:not(.not-darjeeling-codeblock *) code .dk-term-out {
+  color: var(--dk-term-out);
+  --shiki-light: var(--dk-term-out);
+  --shiki-dark: var(--dk-term-out);
+}
+
+/* OSC 8 terminal hyperlinks inside code blocks: subtle underline that inherits ANSI styling. */
+.shiki:not(.not-darjeeling-codeblock *) code a.dk-term-link {
+  color: var(--shiki-light);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-underline-offset: 2px;
+}
+
+.dark .shiki:not(.not-darjeeling-codeblock *) code a.dk-term-link {
+  color: var(--shiki-dark);
+}
+
+.shiki:not(.not-darjeeling-codeblock *) code a.dk-term-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ── Standalone fenced code blocks, `<Tabs>` & code-tab plates ───────────────
+   Non-clickable code and tab plates carry sharp 0px hairlines, recessed plate surfaces, and steady
+   neutral 6px L-corner brackets (opacity 0.72) that stay neutral on hover. Blocks nested inside
+   code-tab groups, tabbed `<Tabs>` / `<VariantTabs>`, Twoslash popovers/queries, or `.dk-plain-code`
+   containers stay flat with no extra seam ticks; `<VariantTabs follow>` (`.dk-variant-follow`) has
+   no outer card, so its blocks keep their own standalone corner brackets. A `:not()` weighs as much
+   as its heaviest argument, so each one here holds a `:where()`, which weighs nothing: a site's
+   `#dk-page .card figure.shiki` wins over all of it (test/frame.test.mjs). */
+#dk-page figure.shiki:not(:where(.dk-code-tabs figure.shiki, .dk-tabs:not(.dk-variant-follow) figure.shiki, .dk-twoslash-popover figure.shiki, .twoslash-query-line figure.shiki, .dk-plain-code figure.shiki)) {
+  position: relative;
+  border-radius: 0;
+  border-color: var(--color-dk-border);
+  background: var(--dk-plate);
+  box-shadow: none;
+  overflow: visible;
+}
+
+#dk-page figure.shiki:not(:where(.dk-code-tabs figure.shiki, .dk-twoslash-popover figure.shiki, .twoslash-query-line figure.shiki, .dk-plain-code figure.shiki)) > :where(div:first-child:not([role='region'])) {
+  background: var(--dk-plate-bar);
+  border-radius: 0;
+}
+
+#dk-page figure.shiki:not(:where(.dk-code-tabs figure.shiki, .dk-tabs:not(.dk-variant-follow) figure.shiki, .dk-twoslash-popover figure.shiki, .twoslash-query-line figure.shiki, .dk-plain-code figure.shiki))::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 3;
+  color: var(--dk-tick);
+  opacity: 0.72;
+  background: var(--dk-corner-marks);
+}
+
+#dk-page .dk-code-tabs,
+#dk-page .dk-tabs:not(:where(.dk-variant-follow)) {
+  position: relative;
+  border-radius: 0;
+  border-color: var(--color-dk-border);
+  background: var(--dk-plate);
+  overflow: visible;
+}
+
+#dk-page .dk-code-tabs::before,
+#dk-page .dk-tabs:not(:where(.dk-variant-follow))::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 3;
+  color: var(--dk-tick);
+  opacity: 0.72;
+  background: var(--dk-corner-marks);
+}
+
+#dk-page .dk-tabs:not(:where(.dk-variant-follow)) > [role='tablist'] {
+  padding-block: 3px;
+  background: var(--dk-plate-bar);
+  border-bottom: 1px solid var(--color-dk-border);
+  border-radius: 0;
+}
+
+#dk-page .dk-code-tabs figure.shiki,
+#dk-page .dk-tabs:not(:where(.dk-variant-follow)) figure.shiki {
+  border-radius: 0;
+  background: var(--dk-plate);
+  box-shadow: none;
+}
+
+#dk-page .dk-code-copy {
+  border-radius: 0;
+}
+
+/* ── Code tabs ───────────────────────────────────────────────────────────────
+   A group of tabs whose blocks share a file name (Reylo's examples: one SQL
+   file in Postgres, MySQL and SQLite). The name stands at the right end of the
+   strip, in mono, quieter than the tabs, with a file glyph, so the group has
+   one bar: which variant on the left, which file on the right
+   (components/code-tabs.tsx). Selected tabs use the light accent wash and primary text
+   (`--dk-switch-on` / `--color-dk-primary`) with hard 0px corners and no bottom underline. */
+.dk-code-tabs > [role='tablist'] {
+  align-items: center;
+  gap: 2px;
+  padding-block: 3px;
+  background: var(--dk-plate-bar);
+  border-radius: 0;
+}
+
+.dk-code-tabs [role='tablist'] > :not([role='tab']) {
+  align-self: center;
+}
+
+/* Every tab is 24px tall, in code tabs and in `<Tabs>` alike, with 3px of strip above and below it,
+   so a strip is 30px: 24px is the smallest target WCAG 2.2 allows, and the washed box needs no more
+   around a 12px label. The strips were 35px and 41px, which read as too tall (the maintainer,
+   2026-12-22). The line is a whole 16px whatever the label's size, so a strip never puts the code
+   under it on a fraction of a pixel. */
+.dk-code-tabs [role='tablist'] > [role='tab'],
+#dk-page [role='tablist']:not(:where(.dk-variant-switch [role='tablist'])) > [role='tab'] {
+  border-radius: 0;
+  padding-block: 4px;
+  line-height: 1rem;
+}
+
+.dk-code-tabs > [role='tablist'] > [role='tab'][data-state='active'],
+#dk-page [role='tablist']:not(:where(.dk-variant-switch [role='tablist'])) > [role='tab'][data-state='active'] {
+  background: var(--dk-switch-on);
+  color: var(--color-dk-primary);
+  border-radius: 0;
+}
+
+#dk-page [role='tablist']:not(:where(.dk-code-tabs [role='tablist'], .dk-variant-switch [role='tablist'])) > [role='tab'] {
+  padding-inline: 0.5rem;
+}
+
+/* A tab strip wraps instead of scrolling sideways when its tabs outrun the column: in the 40rem
+   column, Reylo's eight SQLite drivers ran 39px past the edge and Motherload's hero, main.ts and
+   its seven files, 60px, each hiding its last tab ("No code block … scrolls sideways"). */
+#dk-page [role='tablist'] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* A strip of seven tabs or more stays on one line in the 40rem column: its labels are 11px and 5px
+   a side, in place of 12px and 8px, and the strip starts 11px in, so the first label still lines up
+   with the code under it, and ends 4px in. On a phone such a strip still wraps. */
+#dk-page [role='tablist']:has(> [role='tab']:nth-child(7)) {
+  padding-inline: 0.6875rem 0.25rem;
+}
+
+#dk-page [role='tablist']:has(> [role='tab']:nth-child(7)) > [role='tab'] {
+  font-size: 0.6875rem;
+  padding-inline: 0.3125rem;
+}
+
+.dk-code-tabs-file {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5rem;
+  color: var(--color-dk-muted-foreground);
+  white-space: nowrap;
+}
+
+.dk-code-tabs-file::before {
+  content: '';
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  opacity: 0.7;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ── <VariantSwitch> (components/variant-tabs.tsx) ───────────────────────────
+   The page's choice as a small segmented control at the right end of a code-tab
+   strip: mono labels a step under the tabs', in a hairline frame, the chosen one
+   in the accent on a wash of it. When the strip runs out of room it wraps under
+   the tabs, still at the right. `--dk-switch-on` is the wash, which the head
+   script's first-paint rules read too. */
+:root {
+  --dk-switch-on: color-mix(in oklab, var(--dk-accent) 14%, transparent);
+}
+
+#dk-page .dk-variant-switch {
+  display: flex;
+  margin-inline-start: auto;
+  padding-inline-end: 0.25rem;
+}
+
+/* 24px tall, as a tab is, so a strip with a switch is no taller than one without. */
+#dk-page .dk-variant-switch [role='tablist'] {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1px;
+  height: 1.5rem;
+  padding: 1.5px 2px;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+}
+
+#dk-page .dk-variant-switch [role='tab'] {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 0;
+  color: var(--color-dk-muted-foreground);
+  background: transparent;
+  white-space: nowrap;
+}
+
+#dk-page .dk-variant-switch [role='tab']:hover {
+  color: var(--color-dk-foreground);
+}
+
+#dk-page .dk-variant-switch [role='tab'][data-state='active'] {
+  color: var(--color-dk-primary);
+  background: var(--dk-switch-on);
+}
+
+#dk-page .dk-variant-switch [role='tab']:focus-visible {
+  outline: 2px solid var(--color-dk-ring);
+  outline-offset: 1px;
+}
+
+/* ── <VariantTabs> (components/variant-tabs.tsx) ─────────────────────────────
+   With a strip it is the tabs card. With `follow` it is no box at all,
+   only the chosen variant's content, which carries its own card. */
+#dk-page .dk-variant-follow {
+  display: block;
+  overflow: visible;
+  margin-block: 1rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+#dk-page .dk-variant-follow > .dk-variant-panel {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* components/tabs.tsx pulls a lone block out to the edges of a tabs panel (`-m-4`, no border); a followed
+   panel has no padding to pull it over, so the block keeps its own margins and border. */
+#dk-page .dk-variant-follow > .dk-variant-panel > figure.shiki {
+  margin: 0;
+}
+
+#dk-page :where(.dk-variant-follow > .dk-variant-panel) > figure.shiki {
+  border: 1px solid var(--color-dk-border);
+}
+
+/* A followed group inside a code-tab panel (Reylo's remark plugin puts one there when an example's
+   `main.ts` tab follows the page's dialect) is no card of its own: it takes no margin, and its block
+   sits in the tab's panel as a lone block does, pulled over the group's border by 1px on each side
+   and at the foot. It was drawn as a second card, 16px down, its border doubling the group's at the
+   bottom. */
+#dk-page .dk-code-tabs .dk-variant-follow {
+  margin-block: 0;
+}
+
+#dk-page .dk-code-tabs .dk-variant-follow > .dk-variant-panel > figure.shiki {
+  margin: 0 -1px -1px;
+}
+
+/* A followed panel's blocks (a `.sql` file and the TypeScript that imports it) are separate cards,
+   with the page's 1rem between code blocks; and the tab group above a followed block is its own
+   card too. They were drawn as one card, the tabs and the code under them sharing a rule with no
+   corners where they met, until 2026-10-20: a combined block is never used. The follow behaviour
+   stays: the block under the tabs still shows the tab chosen above. */
+#dk-page .dk-variant-follow > .dk-variant-panel > figure.shiki + figure.shiki {
+  margin-top: 1rem;
+}
+
+/* A followed group whose chosen panel opens or ends with a paragraph (a sentence that differs per
+   variant, between two code blocks) sits as a paragraph does there: the panel's paragraphs lose their
+   margins to `prose-no-margin`, and the group's 1rem left them 4px and 6px tighter to the
+   blocks around them than the page's other paragraphs. */
+#dk-page .dk-variant-follow:has(> .dk-variant-panel:not([data-state='inactive']) > p:first-child) {
+  margin-top: 1.25em;
+}
+
+#dk-page .dk-variant-follow:has(> .dk-variant-panel:not([data-state='inactive']) > p:last-child) {
+  margin-bottom: 1.375em;
+}
+
+/* ── Phones ──────────────────────────────────────────────────────────────────
+   A tabs panel pads less, so a nested code line keeps more of the narrow column. An untitled
+   block's copy button floats over its first line, so that line stops short of it. */
+@media (width < 48rem) {
+  #dk-page .dk-variant-tabs > .dk-variant-panel {
+    padding: 0.5rem;
+  }
+
+  /* The button is 28px wide, 8px from the block's edge, so the line stops 2.75rem short: at 2rem,
+     the end of a first line that filled the width ran 2px under the button. */
+  #dk-page figure.shiki:not(:has(figcaption)) pre .line:first-child {
+    padding-inline-end: 2.75rem;
+  }
+
+  /* Inside a tab panel too, where the copy button floats over the first line of a block whose file
+     name is in the strip (the figure has no caption of its own): the first line stops short of the
+     button. A pinned `^?` card's figure is not one of these: it has no copy button. */
+  #dk-page [role='tabpanel'] figure.shiki pre .line:first-child {
+    padding-inline-end: 2.75rem;
+  }
+
+  #dk-page .twoslash-query-line figure.shiki pre .line:first-child {
+    padding-inline-end: 0;
+  }
+
+  /* A pinned `^?` card takes the code block's width on a phone, less 8px on each side so its border
+     stays clear of the block's. It sat under the queried name and kept only what was left of the
+     line (on Reylo's page a type 168px wide in a 358px block, wrapping every property). The spaces before it, which line it
+     up under the name, go, and so does its arrow, which would point at the wrong column. A pinned
+     error card does the same. */
+  #dk-page figure.shiki .dk-error-line {
+    padding-inline: 0;
+  }
+
+  #dk-page :is(.twoslash-query-line, .dk-error-line) > span:first-child:not(:where(.twoslash-popup-container)) {
+    display: none;
+  }
+
+  #dk-page :is(.twoslash-query-line, .dk-error-line) .twoslash-popup-container {
+    width: calc(100% - 1rem);
+    max-width: none;
+    margin-inline: 0.5rem;
+  }
+
+  #dk-page :is(.twoslash-query-line, .dk-error-line) .twoslash-popup-arrow {
+    display: none;
+  }
+
+  /* A hover popup is as wide as the window allows, less the page's margins. */
+  .dk-twoslash-popover {
+    max-width: calc(100vw - 2rem);
+  }
+}
+
+/* A table spans the text column, and the browser sizes its columns by their content: a column of
+   short names (a field, a flag) stays as narrow as its longest name, and a column of prose takes
+   the rest. Equal halves left "Field" as wide as "What it holds". */
+#dk-page .prose table:has(th:not(:empty)) {
+  table-layout: auto;
+  width: 100%;
+}
+
+/* A long value in a cell, `2026-10-20T10:00:00.123456`, breaks where it must rather than run past
+   the table's edge, now that columns size by their content; each piece is still a chip. (A rule
+   that kept code in a cell on one line from 640px on made a long value push the table past the
+   text column, where it scrolled sideways.) */
+#dk-page .prose td code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The first column names things (a field, a SQL type): a name stays whole, and its column is as wide
+   as the longest. */
+#dk-page .prose td:first-child code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* A table whose header cells are all empty is a list of labels and their values (Reylo's dialect
+   pages open with one: "Versions | Postgres 18, 17 and 14"). It shows no header row, which would be
+   an empty band, and its first column is as wide as its longest label, so the values keep the rest
+   of the width; in halves, a one-word label sat in 320px beside values that wrapped to three
+   lines. */
+#dk-page .prose table:not(:has(th:not(:empty))) {
+  width: 100%;
+}
+
+#dk-page .prose table:not(:has(th:not(:empty))) > thead {
+  display: none;
+}
+
+#dk-page .prose table:not(:has(th:not(:empty))) td:first-child {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--color-dk-headings);
+}
+
+/* On a phone, a table of four columns or more fits the text column in a smaller face and
+   tighter cells, instead of scrolling sideways; a narrower one keeps the prose's size. */
+@media (max-width: 639px) {
+  html #dk-page .prose table:has(tr > :nth-child(4)) {
+    font-size: 0.8125rem;
+  }
+
+  #dk-page .prose table:has(tr > :nth-child(4)) :is(th, td) {
+    padding-inline: 0.25rem;
+  }
+
+  /* A long value in a cell, `2026-10-20T10:00:00.123456`, breaks where it must rather than run
+     past the cell's edge; each piece is still a chip. */
+  #dk-page .prose td code {
+    overflow-wrap: anywhere;
+  }
+
+}
+
+
+
+/* ── <Callout> (components/callout.tsx) ──────────────────────────────────────
+   Option A — Quiet Inline Surface: one flat, single-surface frame with no split header bar and no
+   curved left accent stripe, so notes read as calm asides quieter than prose and code blocks.
+   Warnings use semantic amber (`--dk-warn`) on the icon and a whisper-tinted border; info notes
+   stay neutral. Body text sits at 13.5px muted, with inline code at 12px. */
+
+#dk-page .dk-callout {
+  margin-block: 1.35rem;
+  padding: 0.875rem 1.0625rem 0.9375rem;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  background: color-mix(in oklab, var(--color-dk-card) 78%, var(--color-dk-background));
+}
+
+#dk-page .dk-callout[data-type='warning'] {
+  border-color: color-mix(in oklab, var(--dk-warn) 26%, var(--color-dk-border));
+  background: color-mix(in oklab, var(--dk-warn) 3%, var(--color-dk-card));
+}
+
+#dk-page .dk-callout-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  letter-spacing: -0.005em;
+  color: var(--color-dk-headings);
+}
+
+#dk-page .dk-callout-head svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-0.5px);
+  color: var(--color-dk-muted-foreground);
+}
+
+#dk-page .dk-callout[data-type='warning'] .dk-callout-head svg {
+  color: var(--dk-warn);
+}
+
+#dk-page .dk-callout-body {
+  --dk-callout-text: color-mix(in srgb, var(--dk-prose) 50%, var(--dk-quiet));
+  --tw-prose-links: var(--dk-callout-text);
+  --dk-code-size: 12px;
+  font-size: 0.84375rem;
+  line-height: 1.65;
+  color: var(--dk-callout-text);
+}
+
+#dk-page .dk-callout-body > :first-child {
+  margin-top: 0;
+}
+
+#dk-page .dk-callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+#dk-page .dk-callout-body figure.shiki {
+  margin-block: 0.875rem 0;
+}
+
+/* The blocks the frame and `<Tabs>` leave alone; the others keep their plate. */
+#dk-page .dk-callout-body figure.shiki:where(.dk-code-tabs *, .dk-plain-code *, .twoslash-query-line *):not(:where(.dk-tabs:not(.dk-variant-follow) *)) {
+  background: var(--color-dk-background);
+}
+
+/* ── <Details> ───────────────────────────────────────────────────────────────
+   A secondary detail: one muted line with a chevron, no box, so it reads as an aside and not as
+   the most important thing in its section; opened, its text hangs from a thin rule. The line is
+   the size of the text around it: a smaller one read as a footnote set apart from the page. */
+
+#dk-page .dk-details {
+  margin-block: 0.75rem;
+}
+
+#dk-page .dk-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  list-style: none;
+  color: var(--color-dk-muted-foreground);
+  transition: color 80ms;
+}
+
+#dk-page .dk-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+#dk-page .dk-details > summary::before {
+  content: '';
+  flex: none;
+  width: 0.4em;
+  height: 0.4em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateX(-0.1em) rotate(-45deg);
+  transition: transform 120ms;
+}
+
+#dk-page .dk-details[open] > summary::before {
+  transform: translateY(-0.1em) rotate(45deg);
+}
+
+#dk-page .dk-details > summary:hover,
+#dk-page .dk-details[open] > summary {
+  color: var(--color-dk-foreground);
+}
+
+/* A code part of a summary keeps the summary's colour, on a fainter wash, so the line stays quiet. */
+#dk-page .dk-details > summary code {
+  color: inherit;
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-summary), transparent);
+}
+
+/* Several in a row, such as a list of bundlers, read as one list. */
+#dk-page .dk-details + .dk-details {
+  margin-top: -0.25rem;
+}
+
+/* Its text is a size below the page's (15px against 16px), so an opened detail reads as an aside;
+   its summary stays the size of the text around it. */
+#dk-page .dk-details-body {
+  margin-top: 0.5rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--color-dk-border);
+  font-size: 0.9375rem;
+  /* The third contrast step: an aside is quieter than the text it hangs from (Prose, above). */
+  color: var(--dk-quiet);
+}
+
+#dk-page .dk-details-body > :first-child {
+  margin-top: 0;
+}
+
+#dk-page .dk-details-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* ── The agent prompt, `<AgentPrompt>` (components/agent-prompt.tsx) ─────────────
+   A standard callout, its title and a note over the instructions, an ordinary code block copied with
+   its own copy icon (it was a card of its own). The code block shows six lines and scrolls: its scroll
+   box, the code block's one `overflow-auto` child, sets each line at 1.7em of its 13px and pads
+   14px above and below. */
+/* The agent card's footer: "Copy instructions" at its right, filled with the accent. */
+#dk-page .dk-agent-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.875rem;
+}
+
+#dk-page .dk-agent-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  height: 2.125rem;
+  padding: 0 0.875rem;
+  border-radius: 0;
+  background: var(--dk-accent);
+  color: hsl(0 0% 6%);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: filter 120ms;
+}
+
+#dk-page .dk-agent-copy:hover {
+  filter: brightness(1.08);
+}
+
+#dk-page .dk-agent-copy svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  /* It sat 0.4px low beside its label (ink-align.mjs, 2026-11-20). */
+  translate: 0 -0.4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#dk-page .dk-agent .dk-callout-body figure {
+  margin-bottom: 0;
+}
+
+#dk-page .dk-agent .dk-callout-body figure > .overflow-auto {
+  max-height: calc(6 * 1.7em + 1.75rem);
+}
+
+/* ── "Copy agent prompt" on the title's row (components/copy-agent-prompt.tsx) ──
+   The call to action at the very top of the page, a plain button, chosen from seven options mocked on Reylo's page: at the right end of the title's
+   row, above its rule, it is the first thing a reader sees and moves nothing below the title. It
+   is the agent card's outlined button in the page's greys (no accent: the accent read as a
+   warning on the card), with a clipboard. The row carries the title's rule; the button is shorter
+   than the title's line, so the row is the title's height, and it wraps under the title only where
+   the two do not fit side by side (a window narrower than about 325px). */
+
+#dk-page .dk-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-dk-border);
+  @apply pb-3;
+}
+
+#dk-page .dk-title-row > h1 {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+#dk-page .dk-cta {
+  display: inline-grid;
+  flex: none;
+  padding: 0.62rem 1.15rem;
+  border-radius: 999px;
+  border: 0;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 550;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--color-dk-foreground) 7%, var(--color-dk-background));
+  color: var(--color-dk-headings);
+}
+
+#dk-page .dk-cta:hover {
+  background: color-mix(in oklab, var(--color-dk-foreground) 11%, var(--color-dk-background));
+}
+
+/* Its mark, sparkles, and the check that replaces it, in the accent. */
+#dk-page .dk-cta svg {
+  color: var(--dk-accent);
+}
+
+/* Its two labels share one grid cell, the one not shown hidden, so "Copied" keeps the width. */
+#dk-page .dk-cta > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+#dk-page .dk-cta > span:not([data-shown]) {
+  visibility: hidden;
+}
+
+#dk-page .dk-cta svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+/* ── No layout shift ─────────────────────────────────────────────────────────
+   Hovers open fast, with no layout shift. Measured on Reylo's page
+   with Chrome's Layout Instability API on 2026-10-20; the head scripts of
+   components/head-scripts.ts do the rest (a saved tab choice from the first paint, a pressed tab
+   kept under the pointer). */
+
+/* The table of contents' column exists from the first paint. components/layout.tsx sets `--dk-toc-width` from a
+   `:has()` on a class of `#dk-toc`, which comes after the whole article in the HTML, so a paint
+   before the parser reached it laid the article out without the column and then moved it 134px
+   right (0.064). The table of contents' popover comes before the article and is rendered whenever
+   the page has a table of contents; 80rem is Tailwind's own xl. */
+@media (min-width: 80rem) {
+  #dk-docs-layout:has([data-toc-popover]) {
+    --dk-toc-width: 268px;
+  }
+}
+
+/* Every tab group server-renders every panel, so that the HTML holds every tab's content
+   (components/mdx.tsx, components/code-tabs.tsx, and components/prepaint.tsx for a saved choice);
+   the inactive ones are hidden, as Radix leaves out an unmounted one. */
+[role='tabpanel'][data-state='inactive'] {
+  display: none;
+}
+
+/* A `<VariantTabs follow>` or a `<VariantSwitch>` with no variant for the page's choice (Reylo's
+   example of a JSON Schema check, on Postgres and MySQL, while the reader has chosen SQLite) shows
+   and marks its first variant, rather than an empty panel and a switch with nothing chosen. */
+#dk-page .dk-variant-follow:not(:has(> [role='tabpanel'][data-state='active'])) > [role='tabpanel']:first-of-type {
+  display: block;
+}
+
+#dk-page .dk-variant-switch:not(:has([role='tab'][data-state='active'])) [role='tab']:first-child {
+  color: var(--color-dk-primary);
+  background: var(--dk-switch-on);
+}
+
+/* An accordion is a list of questions on the page itself: no box, a hairline between them, each
+   question a row of its own with the chevron at its right end and its link icon in the margin to
+   its left, shown on hover as a heading's is, and an open item's answer in a lighter rounded panel
+   under it. */
+#dk-page .dk-accordions {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+#dk-page .dk-accordions > * {
+  border-top-width: 0;
+  border-bottom-width: 0;
+}
+#dk-page .dk-accordions > * + * {
+  border-top: 1px solid var(--color-dk-border);
+}
+#dk-page .dk-accordions > [data-state] {
+  margin-bottom: 0;
+}
+#dk-page .dk-accordions > [data-state] > h3 {
+  position: relative;
+}
+#dk-page .dk-accordions > [data-state] > h3 > button[aria-expanded] {
+  padding-left: 0;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+#dk-page .dk-accordions > [data-state] > h3 > button:not([aria-expanded]) {
+  position: absolute;
+  left: -2.1rem;
+  top: 50%;
+  translate: 0 -50%;
+  color: color-mix(in oklab, var(--color-dk-muted-foreground) 55%, transparent);
+  opacity: 0;
+  transition: color 120ms, opacity 150ms;
+}
+/* As a heading's: shown while the question's row is hovered or the button has keyboard focus, and
+   always on a device without hover. */
+#dk-page .dk-accordions > [data-state] > h3:hover > button:not([aria-expanded]),
+#dk-page .dk-accordions > [data-state] > h3 > button:not([aria-expanded]):focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  #dk-page .dk-accordions > [data-state] > h3 > button:not([aria-expanded]) {
+    opacity: 1;
+  }
+}
+#dk-page .dk-accordions [data-dk-accordion-panel] > div {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--color-dk-foreground) 4.5%, var(--color-dk-background));
+}
+/* Below md the margin is narrower than the icon: it joins the chevron at the right end. */
+@media (width < 48rem) {
+  #dk-page .dk-accordions > [data-state] > h3 > button:not([aria-expanded]) {
+    position: static;
+    translate: none;
+    order: 2;
+  }
+}
+
+/* A closed accordion item's content is in the HTML too (components/accordion.tsx), hidden until
+   the page hydrates and then by `hidden="until-found"`, which find-in-page searches. */
+[data-dk-accordion-panel][data-state='closed']:not([data-dk-ready]) {
+  display: none;
+}
+
+/* ── Cursors ─────────────────────────────────────────────────────────────────
+   Everything that responds to a click shows a pointer, and a code block shows one steady text
+   cursor from edge to edge, the names with a Twoslash popup included (an earlier pointer on those
+   names was reversed). Every cursor rule of the page is in this block, so
+   that no rule elsewhere contradicts it. Its selectors are all in `:where()`, of no specificity, so
+   that the order of the rules below decides and nothing else: a later rule overrides an earlier
+   one, and being unlayered, every one of them overrides Tailwind's layers. */
+
+/* A pointer on everything that responds to a click: every link (in the text, the table of contents
+   and the header), every button (the copy buttons, the heading's link and copy-as-Markdown buttons,
+   the accordion triggers and their link buttons, the theme switch, the table of contents' popover
+   toggle), every tab trigger, and the summary of every <Details>. Tailwind's preflight leaves a
+   button the arrow. */
+:where(a[href], button, summary, label[for], select, [role='button'], [role='tab'], [role='switch'], [role='link'], [role='menuitem'], [role='option']):where(:not(:disabled, [aria-disabled='true'])) {
+  cursor: pointer;
+}
+
+/* An icon, a span or inline code inside one of those shows the same pointer, whatever a rule for it
+   says, so that a button never shows two cursors. */
+:where(a[href], button, summary, label[for], [role='button'], [role='tab'], [role='switch'], [role='link']) :where(*) {
+  cursor: inherit;
+}
+
+/* A code block is one text cursor over all of it, so that moving across a line never switches
+   cursors: `auto` is an I-beam over a glyph but an arrow between tokens and past a line's end, and
+   a Twoslash name was a pointer. The popups, the one a hover opens and the `^?` cards pinned under
+   a line, are selectable text too. */
+:where(figure.shiki, pre, .dk-twoslash-popover, [role='presentation']:has(> .dk-twoslash-popover)),
+:where(figure.shiki, pre, .dk-twoslash-popover, [role='presentation']:has(> .dk-twoslash-popover)) :where(*) {
+  cursor: text;
+}
+
+/* A code-tab group is one code card, its strip included: the strip behind the tabs showed an arrow
+   and the file name an I-beam or an arrow, so a pointer moving along the strip cycled arrow, hand,
+   arrow, I-beam, arrow right above the code's steady I-beam (counted from the cursor changes Chrome
+   itself sends, 2026-10-20). */
+:where(.dk-code-tabs),
+:where(.dk-code-tabs) :where(*) {
+  cursor: text;
+}
+
+/* Except what inside a code block, a code-tab group or a popup responds to a click: the copy button
+   floating over the block, a tab, and a link in a popup's documentation. */
+:where(figure.shiki, pre, .dk-twoslash-popover, .dk-code-tabs) :where(a[href], button:not(.twoslash-hover), [role='tab']),
+:where(figure.shiki, pre, .dk-twoslash-popover, .dk-code-tabs) :where(a[href], button:not(.twoslash-hover), [role='tab']) :where(*) {
+  cursor: pointer;
+}
+
+/* ── The reading measure ─────────────────────────────────────────────────────
+   One column for everything, 40rem by default (`--dk-column`): prose, headings, code blocks, tab
+   groups and tables share both edges. Prose runs a median of 81 characters a line (90th
+   percentile 88) in Geist at 16.5px, and the same in IBM Plex Sans, measured per rendered line on
+   Reylo's and Motherload's pages; a code block holds about 78 characters of mono at 13px. Reylo's
+   column of 2026-10-20 morning ran to 103; a version that afternoon stopped prose at 36rem and let
+   code and headings run to 49.5rem, and its ragged edges were rejected; one column of 46rem ran to a median of 94. The page is the column plus
+   2rem of padding on each side; `--dk-layout-width` in components/shell.tsx is that plus
+   the 268px table of contents. */
+#dk-page {
+  max-width: calc(var(--dk-column) + 4rem);
+}
+
+/* The foot of the column (`DocsShell`'s `footer`): a hairline, then one quiet line, the licence and
+   the copyright, with room under it, so the page ends on purpose rather than at its last example. */
+#dk-page .dk-footer {
+  margin-top: 4rem;
+  padding-block: 1.25rem 3rem;
+  border-top: 1px solid var(--color-dk-border);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--color-dk-muted-foreground);
+}
+
+#dk-page .dk-footer a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--dk-accent);
+  text-underline-offset: 3px;
+}
+
+/* The body is 16px in Geist at 380, with 1.75 leading, 0.004em of tracking and 22px between
+   paragraphs, where it was 16.5px at 400 with 1.7 and 20.6px, which read as walls of text; of eight
+   treatments, the dimmer body, the lighter weight, the size down with more air, the three contrast
+   steps and the soft, compact one were kept. The weight is the lighter options' 380 (370 to 380); the leading is 1.75, on which the
+   airy and the compact options agree; the size is 16px, the "size down" option's, since the compact
+   one's 15.5px would undo the more air; the paragraph gap sits between theirs (1.4em
+   and 1.3em); the tracking between theirs (0.003em and 0.005em). Code keeps its own spacing. */
+#dk-page .prose {
+  font-size: 1rem;
+  line-height: 1.75;
+  font-weight: 380;
+  letter-spacing: 0.004em;
+}
+
+#dk-page .prose :is(pre, code, kbd) {
+  letter-spacing: normal;
+}
+
+#dk-page .prose > p {
+  margin-bottom: 1.375em;
+}
+
+#dk-page .prose :is(ul, ol) > li {
+  margin-block: 0.4em;
+}
+
+/* A completion list's rows sit flush, as in an editor's, where the prose list's margins left a gap
+   between every entry. */
+#dk-page .prose .twoslash-completion-list > li {
+  margin-block: 0;
+}
+
+/* The title outranks an h2 (it was the same 28px), an h2 an h3. */
+#dk-page h1 {
+  font-size: 2.5rem;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+html #dk-page .prose h2 {
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+html #dk-page .prose > h3 {
+  font-size: 1.1875rem;
+  letter-spacing: -0.01em;
+}
+
+/* Code at 13px with room between lines (it was 13px at 1.43), in the blocks and the type popups.
+   The size is `--dk-code-size`, so a page that sets its code larger sets its popups' to match:
+   Motherload's screenshot page draws its code at 17px, and its popups' types stayed at 13px, as large
+   as the code. */
+#dk-page figure.shiki pre,
+#dk-page figure.shiki pre code,
+.dk-twoslash-popover pre,
+.dk-twoslash-popover code {
+  font-size: var(--dk-code-size, 13px);
+  line-height: 1.7;
+}
+
+/* Shiki's github themes paint comments #6A737D, 3.5:1 on the dark card, and light-mode keywords
+   #D73A49, 4.2:1 on the light one, both under WCAG AA; GitHub's own later greys and red pass. So do
+   its later green for light-mode tags, #22863A, 4.1:1, and a deeper orange for variables, #E36209,
+   3.1:1. test/contrast.test.mjs checks every colour of both themes. */
+.dark .shiki span[style*='--shiki-dark:#6A737D' i] {
+  color: #8b949e !important;
+}
+
+html:not(.dark) .shiki span[style*='--shiki-light:#6A737D' i] {
+  color: #57606a !important;
+}
+
+html:not(.dark) .shiki span[style*='--shiki-light:#D73A49' i] {
+  color: #cf222e !important;
+}
+
+html:not(.dark) .shiki span[style*='--shiki-light:#22863A' i] {
+  color: #116329 !important;
+}
+
+html:not(.dark) .shiki span[style*='--shiki-light:#E36209' i] {
+  color: #b34700 !important;
+}
+
+/* Inline code is a grey chip in the headings' colour, a size up from the 0.85em it was (15px
+   beside 16.5px prose), padded in ems so it scales with the text around it; chosen on 2026-10-20
+   from seven treatments (the accent's wash, crisp or faint; grey, with a
+   hairline or without; plain mono; accent text; an outline): the grey chip reads best on both
+   themes and leaves the accent to links. A table cell's code is the same chip: until 2026-10-21 it
+   was plain mono in cells a size smaller again, 11.3px beside 18px prose in Reylo's Data types
+   tables, too small and unmarked beside the inline code of the prose around it. */
+html #dk-page .prose :where(code):not(:where(pre code, [class~='not-prose'], [class~='not-prose'] *)) {
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-code), transparent);
+  font-size: 0.9em;
+  padding: 0.15em 0.35em;
+  border-radius: 0.3125rem;
+  /* A chip that wraps, as `double precision` does in a phone's table cell, is a chip on each line,
+     with its padding and corners, rather than one cut in two. */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  /* A word longer than the line itself breaks inside, rather than run past the column. */
+  overflow-wrap: break-word;
+}
+
+/* A word of inline code stays whole (components/inline-code.tsx), except in a table, whose own rules
+   (above) say where a cell's code breaks. */
+#dk-page .prose .dk-word:not(:where(table *)) {
+  white-space: nowrap;
+}
+
+/* A table is 15px, a pixel under the 16px of a paragraph: at the prose's own size it read too large
+   (2026-10-21), and at the 13px it had before, its code too small. */
+html #dk-page .prose table {
+  font-size: 0.9375rem;
+}
+
+/* ── Steps ──────────────────────────────────────────────────────────────────
+   `<div className="dk-steps">` around a sequence of h3s makes them numbered steps: each h3 takes
+   its number in a disc on a rail down the left, and the content runs beside the rail. The h3s
+   are not the prose's direct children there, so their own rules are repeated for them. In a step
+   the number takes the margin, so the link icon joins the copy button at the right end of the
+   line, as on a narrow window. */
+#dk-page .prose .dk-steps {
+  counter-reset: dk-step;
+  position: relative;
+  padding-left: 2.75rem;
+  margin-top: 2rem;
+}
+#dk-page .prose .dk-steps::before {
+  content: '';
+  position: absolute;
+  left: calc(0.875rem - 0.5px);
+  top: 0.5rem;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-dk-border);
+}
+#dk-page .prose .dk-steps > h3 {
+  position: relative;
+  color: var(--color-dk-headings);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  margin-top: 3.25rem;
+  margin-bottom: calc(0.6em + 0.5rem);
+}
+#dk-page .prose .dk-steps > h3:first-child { margin-top: 0; }
+#dk-page .prose .dk-steps > h3::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.5rem;
+  height: 1px;
+  background-color: color-mix(in oklab, var(--color-dk-border) 80%, transparent);
+  pointer-events: none;
+}
+#dk-page .prose .dk-steps > h3::before {
+  counter-increment: dk-step;
+  content: counter(dk-step);
+  position: absolute;
+  left: -2.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-dk-background);
+  background: var(--dk-accent);
+}
+/* In a step, the number takes the margin, so the link icon joins the copy button at the right end
+   of the line, as on a narrow window. */
+#dk-page .prose .dk-steps > h3 .dk-anchor {
+  position: static;
+  translate: none;
+  order: 2;
+  margin-inline-end: -0.5rem;
+  padding: 0.3125rem;
+}
+#dk-page .prose .dk-steps > h3 .dk-copy-section { order: 3; }
+
+/* ── The page list (`DocsShell`'s `pages`) ──────────────────────────────────────
+   A site of several pages: the pages on the left and the table of contents on the right, on
+   the docs grid, the text column between them unchanged. Below 73.5rem the right column gives
+   way to the headings' strip above the page, as a window of 1176px holds 232 + 736 + 208; below
+   64rem the left column goes too, and the strip opens the same list full screen. Each column is
+   fixed for a page with no headings too, so the text never moves from one page to the next. The
+   !important beats the `layout:` variants (base.css), which set these on a `:has()`. */
+#dk-docs-layout[data-dk-pages] {
+  --dk-layout-width: calc(var(--dk-sidebar-width) + var(--dk-column) + 4rem + var(--dk-toc-width));
+}
+
+@media (min-width: 64rem) {
+  #dk-docs-layout[data-dk-pages] {
+    --dk-sidebar-width: 232px !important;
+  }
+}
+
+@media (min-width: 73.5rem) {
+  #dk-docs-layout[data-dk-pages]:not([data-dk-wide]) {
+    --dk-toc-width: 208px !important;
+  }
+}
+
+@media (min-width: 80rem) {
+  #dk-docs-layout[data-dk-pages] {
+    --dk-sidebar-width: 268px !important;
+  }
+
+  #dk-docs-layout[data-dk-pages]:not([data-dk-wide]) {
+    --dk-toc-width: 240px !important;
+  }
+}
+
+/* The table of contents may run on into the empty margin at the window's right, up to 22rem, so a
+   long heading (a CLI command written out in full) stays on one line where the window has room.
+   Its column keeps its place in the grid, so nothing else moves from page to page, and `contain`
+   keeps a long entry from widening the margin it runs into. Where the window has no margin to
+   spare, an entry wraps, and a wrapped code chip is drawn whole on each line. */
+/* On multi-page sites (`data-dk-pages`), keep `#dk-toc` as a viewport-bounded flex column whose
+   heading list scrolls independently so `TocStar` stays visible at the bottom on long pages,
+   while `flex: 0 1 auto` keeps `TocStar` sitting directly below the last heading on short pages. */
+@media (min-width: 73.5rem) {
+  #dk-docs-layout[data-dk-pages] #dk-toc {
+    width: min(22rem, 100%);
+    contain: inline-size;
+    overflow: hidden;
+  }
+
+  #dk-docs-layout[data-dk-pages] #dk-toc > .overflow-auto {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  #dk-docs-layout[data-dk-pages] #dk-toc > .dk-toc-star {
+    flex-shrink: 0;
+  }
+}
+
+#dk-toc code {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A wide page has no table of contents. At 56rem its 1rem here makes the three columns the width
+   of a page with one, so the list stays put from page to page. */
+@media (min-width: 80rem) {
+  #dk-docs-layout[data-dk-pages][data-dk-wide] {
+    --dk-toc-width: 1rem !important;
+  }
+}
+
+@media (max-width: 73.49rem) {
+  #dk-docs-layout[data-dk-pages] {
+    --dk-toc-width: 0px !important;
+    --dk-toc-popover-height: 2.5rem !important;
+  }
+
+  #dk-docs-layout[data-dk-pages] #dk-toc,
+  #dk-docs-layout[data-dk-pages] #dk-toc-placeholder {
+    display: none !important;
+  }
+
+  #dk-docs-layout[data-dk-pages] [data-toc-popover] {
+    display: block !important;
+  }
+}
+
+#dk-page-list {
+  grid-area: sidebar;
+  justify-self: end;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--dk-sidebar-width);
+  height: 100dvh;
+  padding: 0 1rem;
+}
+
+@media (max-width: 63.99rem) {
+  #dk-page-list {
+    display: none;
+  }
+}
+
+.dk-pages-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.dk-sidebar-toggle,
+.dk-sidebar-reopen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid transparent;
+  border-radius: 0;
+  color: var(--color-dk-muted-foreground);
+  background: transparent;
+  cursor: pointer;
+  transition: color 120ms, background-color 120ms, border-color 120ms;
+}
+
+.dk-sidebar-toggle:hover,
+.dk-sidebar-reopen:hover {
+  color: var(--color-dk-foreground);
+  background: var(--color-dk-accent);
+}
+
+.dk-sidebar-toggle:focus-visible,
+.dk-sidebar-reopen:focus-visible {
+  outline: 2px solid var(--color-dk-ring);
+  outline-offset: 1px;
+}
+
+.dk-sidebar-reopen {
+  display: none;
+  position: fixed;
+  top: 1.5rem;
+  left: 1rem;
+  z-index: 20;
+  border-color: var(--color-dk-border);
+  background: var(--color-dk-card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+@media (min-width: 64rem) {
+  html[data-dk-sidebar-collapsed] #dk-docs-layout[data-dk-pages] {
+    --dk-sidebar-col: 0px !important;
+  }
+
+  html[data-dk-sidebar-collapsed] #dk-page-list {
+    display: none;
+  }
+
+  html[data-dk-sidebar-collapsed] .dk-sidebar-reopen {
+    display: inline-flex;
+  }
+}
+
+/* Optional eyebrow and description slots on `DocsShell` (`eyebrow`, `description`). */
+#dk-page .dk-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: -0.25rem;
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-dk-primary);
+}
+
+#dk-page .dk-description {
+  margin: -0.25rem 0 0.5rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--color-dk-muted-foreground);
+}
+
+/* The margin and padding keep the current page's mark, out in the column's gutter, inside the scroller's clip.
+   The name scrolls with the pages, so the top padding is the scroller's own, and the name leaves past
+   the window's edge rather than under a band of the column's padding. */
+.dk-pages-scroll {
+  --dk-pages-pad: 0.625rem;
+  --dk-pages-bar: 2px;
+  /* From a row's place in the list out to the column's rules, where it has them: a row reaches both,
+     so the current page's bar is drawn over the rule at its start, and never beside it. */
+  --dk-pages-start: 0px;
+  --dk-pages-end: 0px;
+  flex: 1;
+  min-height: 0;
+  margin-inline-start: -0.75rem;
+  padding-block-start: 2rem;
+  padding-inline-start: 0.75rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.dk-pages-group + .dk-pages-group {
+  margin-top: 1.75rem;
+}
+
+.dk-pages-label {
+  height: 1.5rem;
+  display: flex;
+  align-items: center;
+  /* Align label text with .dk-pages-item / .dk-pages-link text (inline padding + left accent bar). */
+  padding-inline: calc(var(--dk-pages-pad, 0.625rem) + var(--dk-pages-bar, 2px)) var(--dk-pages-pad, 0.625rem);
+  font-variant-caps: all-petite-caps;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: none;
+  color: var(--dk-label);
+}
+
+/* A label's 24px row sits 4px over its first entry, so the label reads as the group's own. */
+.dk-pages-label + .dk-pages-item,
+.dk-pages-label + .dk-pages-link,
+.dk-pages-label + .dk-pages-row {
+  margin-top: 0.25rem;
+}
+
+/* Crisp 0px sidebar rows with a 2px left accent bar on the active page. */
+.dk-pages-item,
+.dk-pages-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding-inline: var(--dk-pages-pad, 0.625rem);
+  border-radius: 0;
+  border-inline-start: var(--dk-pages-bar, 2px) solid transparent;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-dk-muted-foreground);
+  transition: color 120ms, background-color 120ms, border-color 120ms;
+}
+
+.dk-pages-group > .dk-pages-item,
+.dk-pages-group > .dk-pages-row,
+.dk-pages-foot > .dk-pages-link {
+  margin-inline: calc(-1 * var(--dk-pages-start, 0px)) calc(-1 * var(--dk-pages-end, 0px));
+}
+
+.dk-pages-group > .dk-pages-item,
+.dk-pages-group > .dk-pages-row > .dk-pages-item,
+.dk-pages-foot > .dk-pages-link {
+  padding-inline-start: calc(var(--dk-pages-pad, 0.625rem) + var(--dk-pages-start, 0px));
+}
+
+.dk-pages-group > .dk-pages-item,
+.dk-pages-sub > .dk-pages-item,
+.dk-pages-foot > .dk-pages-link {
+  padding-inline-end: calc(var(--dk-pages-pad, 0.625rem) + var(--dk-pages-end, 0px));
+}
+
+button.dk-pages-item {
+  width: calc(100% + var(--dk-pages-start, 0px) + var(--dk-pages-end, 0px));
+  border: 0;
+  border-inline-start: var(--dk-pages-bar, 2px) solid transparent;
+  background: transparent;
+  text-align: start;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.dk-pages-item:hover,
+.dk-pages-link:hover {
+  color: var(--color-dk-foreground);
+  background: color-mix(in oklab, var(--color-dk-foreground) 4.5%, transparent);
+}
+
+.dk-pages-item[aria-current='page'] {
+  font-weight: 500;
+  color: var(--color-dk-headings);
+  border-inline-start-color: var(--dk-accent);
+  background: color-mix(in oklab, var(--dk-accent) 11%, transparent);
+}
+
+.dark .dk-pages-item[aria-current='page'] {
+  border-inline-start-color: var(--dk-accent);
+  background: color-mix(in oklab, var(--dk-accent) 13%, transparent);
+}
+
+/* A linked parent row pairs its navigating link with an independent chevron toggle button while
+   sharing one full-width hover and active wash. */
+.dk-pages-row {
+  display: flex;
+  align-items: stretch;
+  transition: background-color 120ms;
+}
+
+.dk-pages-row:hover {
+  background: color-mix(in oklab, var(--color-dk-foreground) 4.5%, transparent);
+}
+
+.dk-pages-row:has(> .dk-pages-item[aria-current='page']) {
+  background: color-mix(in oklab, var(--dk-accent) 11%, transparent);
+}
+
+.dark .dk-pages-row:has(> .dk-pages-item[aria-current='page']) {
+  background: color-mix(in oklab, var(--dk-accent) 13%, transparent);
+}
+
+.dk-pages-row > .dk-pages-item {
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: 0.25rem;
+}
+
+.dk-pages-row > .dk-pages-item:hover,
+.dk-pages-row > .dk-pages-item[aria-current='page'],
+.dark .dk-pages-row > .dk-pages-item[aria-current='page'] {
+  background: transparent;
+}
+
+.dk-pages-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.25rem calc(var(--dk-pages-pad, 0.625rem) + var(--dk-pages-end, 0px));
+  border: 0;
+  background: transparent;
+  color: var(--color-dk-muted-foreground);
+  cursor: pointer;
+  transition: color 120ms, background-color 120ms;
+}
+
+.dk-pages-row:has(> .dk-pages-item[aria-current='page']) > .dk-pages-toggle {
+  color: var(--color-dk-headings);
+}
+
+.dk-pages-toggle:hover {
+  color: var(--color-dk-foreground);
+  background: color-mix(in oklab, var(--color-dk-foreground) 5%, transparent);
+}
+
+/* Inside the row, which reaches the edge the list is clipped at. */
+.dk-pages-item:focus-visible,
+.dk-pages-link:focus-visible,
+.dk-pages-toggle:focus-visible {
+  outline: 2px solid var(--color-dk-ring);
+  outline-offset: -2px;
+}
+
+/* A page named for a file (`code` in its entry) is a chip, as a code token in the table of contents
+   is: the entry's colour on a faint wash, a stronger one where it is hovered or the page is read. */
+.dk-pages-item > code:not(.dk-pages-chip) {
+  /* The table of contents' chip, 23px tall: a flex item is a block, so it takes the inline chip's
+     height from its line, and gives back the 3px it adds to its row, so every entry stays 20px. */
+  border-radius: 0.375rem;
+  padding: 0.1875rem 0.375rem;
+  margin-block: -1.5px;
+  font-size: 0.9em;
+  line-height: 1.3;
+  color: inherit;
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc), transparent);
+  transition: background-color 120ms;
+}
+
+.dk-pages-item:hover > code:not(.dk-pages-chip) {
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc-hover), transparent);
+}
+
+.dk-pages-item[aria-current='page'] > code:not(.dk-pages-chip) {
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc-active), transparent);
+}
+
+/* A right-aligned mono command or filename chip beside a page's title (`chip` in its entry, such as
+   `nub install` or `nub.jsonc`): stays flush right in a shared column and tints with the active
+   accent when its page is current. */
+.dk-pages-chip {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in oklab, var(--color-dk-border) 70%, transparent);
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--color-dk-muted-foreground);
+  background-color: color-mix(in oklab, var(--dk-code-tint) 6%, transparent);
+  transition: color 120ms, border-color 120ms, background-color 120ms;
+}
+
+.dk-pages-item[aria-current='page'] > .dk-pages-chip {
+  border-color: color-mix(in oklab, var(--color-dk-primary) 40%, transparent);
+  color: var(--color-dk-primary);
+  background-color: color-mix(in oklab, var(--color-dk-primary) 10%, transparent);
+}
+
+/* A quiet hairline pill beside a page's name in the sidebar and mobile sheet (`badge` in its entry),
+   on a whole-pixel line so every copy snaps identically and sits optically centred. */
+.dk-pages-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-inline-start: 0.125rem;
+  /* 2px/3px lifts IBM Plex Sans 1px from +1.13px low inside the 19px pill (ink-align.mjs). */
+  padding: 2px 7px 3px;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 999px;
+  font-family: var(--font-text);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 12px;
+  letter-spacing: 0.01em;
+  color: var(--color-dk-muted-foreground);
+  white-space: nowrap;
+}
+
+/* The same hairline pill inside a tab trigger (dialect tabs, code-tab strips). */
+.dk-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-inline-start: 0.375rem;
+  padding: 2px 6px 1px;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 999px;
+  font-family: var(--font-text);
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 12px;
+  letter-spacing: 0.01em;
+  color: var(--color-dk-muted-foreground);
+  /* Lifted 0.75px to level the pill against the tab label's cap band (measured +0.72px low, ink-align.mjs). */
+  translate: 0 -0.75px;
+  white-space: nowrap;
+}
+
+/* Expandable sidebar items (`expandable: true`, folder buttons, or linked-parent toggles): right-aligned disclosure chevron.
+   Resting opacity 0.8 keeps the folded control >= 3:1 (WCAG 1.4.11) on Darjeeling's default neutral light palette (3.04:1) and dark (4.29:1). */
+.dk-pages-item[data-dk-expandable]::after,
+.dk-pages-toggle::after {
+  content: '';
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+  background-color: currentColor;
+  opacity: 0.8;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4l4 4-4 4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4l4 4-4 4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transform: translateY(0.5px);
+  transition: transform 140ms ease, opacity 120ms ease;
+}
+
+.dk-pages-item[data-dk-expandable]::after {
+  margin-inline-start: auto;
+}
+
+/* Beside a chip the chevron takes no free space of its own, so the chip stays flush against it. */
+.dk-pages-item[data-dk-expandable]:has(> .dk-pages-chip)::after {
+  margin-inline-start: 0.125rem;
+}
+
+.dk-pages-item[data-dk-expandable]:hover::after,
+.dk-pages-item[data-dk-expandable][aria-current='page']::after,
+.dk-pages-item[data-dk-expanded]::after,
+.dk-pages-row:hover > .dk-pages-toggle::after,
+.dk-pages-toggle:hover::after,
+.dk-pages-toggle[data-dk-expanded]::after {
+  opacity: 0.92;
+}
+
+.dk-pages-item[data-dk-expanded]::after,
+.dk-pages-toggle[data-dk-expanded]::after {
+  transform: translateY(0.5px) rotate(90deg);
+}
+
+/* Nested pages sit a level in beside a quiet hairline aligned under the parent row's text, which the
+   current page's bar is drawn over. */
+.dk-pages-sub {
+  margin-block: 0.1875rem 0.375rem;
+  margin-inline: calc(var(--dk-pages-pad, 0.625rem) + var(--dk-pages-bar, 2px)) calc(-1 * var(--dk-pages-end, 0px));
+  border-inline-start: 1px solid var(--color-dk-border);
+}
+
+.dk-pages-sub > .dk-pages-item {
+  margin-inline-start: -1px;
+  padding-inline-start: calc(var(--dk-pages-pad, 0.625rem) + 0.5rem);
+}
+
+.dk-pages-out {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+/* A page that leaves the docs, in a group of pages: its ↗ a little apart from its name. */
+.dk-pages-item .dk-pages-out {
+  margin-inline-start: 0.375rem;
+}
+
+/* The foot, after the last group and scrolling with it: a hairline, the links away from the docs,
+   then the repository and the theme switch, with `TocFooter`'s room under them for the note, clear
+   of the address bubble Chrome shows. */
+.dk-pages-foot {
+  flex: none;
+  margin-top: 1rem;
+  padding: 1.25rem 0 5.5rem;
+  border-top: 1px solid var(--color-dk-border);
+}
+
+.dk-pages-menu {
+  grid-area: toc-popover;
+  justify-self: start;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 8.5rem;
+  height: 2.5rem;
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  color: var(--color-dk-muted-foreground);
+  border-inline-end: 1px solid var(--color-dk-border);
+  border-block-end: 1px solid var(--color-dk-border);
+  background: var(--color-dk-background);
+  cursor: pointer;
+}
+
+.dk-pages-menu > svg {
+  flex: none;
+}
+
+.dk-pages-menu > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 64rem) {
+  .dk-pages-menu {
+    display: none;
+  }
+}
+
+/* A page with no headings has no strip of its own, so the button is the whole strip.
+   When the TOC popover strip is present, its own bottom border spans the full row, so suppress
+   the menu button's bottom border color to avoid doubling the hairline. */
+@media (max-width: 63.99rem) {
+  #dk-docs-layout[data-dk-pages]:not(:has([data-toc-popover])) .dk-pages-menu {
+    width: 100%;
+    border-inline-end: 0;
+  }
+
+  #dk-docs-layout[data-dk-pages]:has([data-toc-popover]) .dk-pages-menu {
+    border-block-end-color: transparent;
+  }
+
+  #dk-docs-layout[data-dk-pages] [data-toc-popover-trigger] {
+    padding-inline-start: 9.5rem;
+  }
+}
+
+.dk-pages-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  padding: 0 1rem;
+  background: var(--color-dk-background);
+}
+
+.dk-pages-sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 3.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.dk-pages-sheet-head button {
+  display: flex;
+  padding: 0.5rem;
+  margin-inline-end: -0.5rem;
+  color: var(--color-dk-muted-foreground);
+  cursor: pointer;
+}
+
+.dk-pages-sheet .dk-pages-foot {
+  padding-bottom: 0.75rem;
+}
+
+/* ── The pager ──────────────────────────────────────────────────────────────
+   The previous and next pages at the foot of a page (`Pager` in shell.tsx): two compact hairline
+   cards side by side, the previous on the left and the next on the right, each its direction over
+   the page's name; hovering tints the card and border. A page with only one keeps it on its side. */
+#dk-page .dk-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 2.5rem;
+}
+
+#dk-page .dk-pager a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  padding: 0.625rem 0.875rem 0.6875rem;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  background: transparent;
+  text-decoration: none;
+  transition: border-color 140ms, background-color 140ms;
+}
+
+#dk-page .dk-pager a::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--dk-accent), transparent);
+  opacity: 0;
+  transition: opacity 160ms;
+  pointer-events: none;
+  z-index: 2;
+}
+
+#dk-page .dk-pager a::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 3;
+  color: var(--dk-tick-hover);
+  opacity: 0;
+  transition: opacity 160ms;
+  background: var(--dk-corner-marks);
+}
+
+#dk-page .dk-pager a:hover {
+  border-color: var(--color-dk-border);
+  background: var(--dk-plate);
+}
+
+#dk-page .dk-pager a:hover::before,
+#dk-page .dk-pager a:hover::after {
+  opacity: 1;
+}
+
+#dk-page .dk-pager .dk-pager-next {
+  grid-column: 2;
+  align-items: flex-end;
+  text-align: right;
+}
+
+#dk-page .dk-pager-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-size: 0.71875rem;
+  /* A whole-pixel line so the label and its arrow snap together on every page height. */
+  line-height: 1rem;
+  color: var(--color-dk-muted-foreground);
+}
+
+#dk-page .dk-pager-label svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#dk-page .dk-pager-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--color-dk-headings);
+}
+
+/* A page named for a file (`code` in its entry) keeps the inline code chip of the text, at the size
+   a heading's code takes: the pager sits outside the prose, whose rule paints it. */
+#dk-page .dk-pager-title code {
+  font-size: 0.86em;
+  padding: 0.15em 0.35em;
+  border-radius: 0.3125rem;
+  background-color: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-code), transparent);
+}
+
+@media (max-width: 639px) {
+  #dk-page .dk-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #dk-page .dk-pager .dk-pager-next {
+    grid-column: 1;
+  }
+}
+
+/* ── Search (`DocsDocument`'s `search`) ────────────────────────────────────────
+   Option D: Recessed command well with 13px Geist label and physical twin 2px-bottom keycaps. */
+.dk-sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 1rem;
+}
+
+.dk-sidebar-search .dk-search-field {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.dk-sidebar-search .dk-sidebar-toggle {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.dk-search-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 2.25rem;
+  margin-bottom: 1rem;
+  padding: 0 0.5rem 0 0.6875rem;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--color-dk-muted-foreground);
+  background: var(--dk-plate);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06);
+  transition: color 140ms, border-color 140ms, box-shadow 140ms;
+}
+
+.dark .dk-search-field {
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.24);
+}
+
+.dk-search-field:hover {
+  color: var(--color-dk-headings);
+  border-color: color-mix(in oklab, var(--color-dk-primary) 50%, var(--color-dk-border));
+}
+
+.dk-search-field:focus-visible,
+.dk-search-close:focus-visible {
+  outline: 2px solid var(--color-dk-ring);
+  outline-offset: 1px;
+}
+
+/* ink-align: 14px magnifying glass beside 13px Geist "Search" cap band (-0.13px dark / +0.13px light). */
+.dk-search-field > svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  opacity: 0.72;
+  translate: 0 0.25px;
+}
+
+.dk-search-field > span {
+  flex: 1;
+  text-align: start;
+}
+
+.dk-search-field kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  line-height: 1;
+}
+
+.dk-search-field kbd > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.25rem;
+  border-radius: 0;
+  border: 1px solid var(--color-dk-border);
+  border-bottom-width: 2px;
+  background: var(--color-dk-card);
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--color-dk-muted-foreground);
+}
+
+/* The name sits closer over a header or search field than over the pages. */
+.dk-pages-brand:has(+ .dk-pages-header),
+.dk-pages-brand:has(+ .dk-search-field) {
+  margin-bottom: 1.125rem;
+}
+
+.dk-pages-header {
+  margin-bottom: 1.375rem;
+}
+
+.dk-pages-header:has(+ .dk-search-field),
+.dk-pages-header:has(+ .dk-sidebar-search) {
+  margin-bottom: 0.625rem;
+}
+
+.dk-pages-sheet .dk-search-field {
+  height: 2.5rem;
+  margin-bottom: 1.25rem;
+  padding-inline: 0.75rem;
+}
+
+.dk-pages-sheet .dk-search-field kbd {
+  display: none;
+}
+
+.dk-pages-sheet .dk-pages-scroll:has(> .dk-search-field) {
+  padding-block-start: 0.25rem;
+}
+
+/* The dialog: one field near the top of the window, the results growing down from it. The page
+   behind is dimmed and held still; the gutter keeps a classic scrollbar's room, so nothing shifts. */
+html:has(.dk-search[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.dk-search {
+  --dk-search-top: clamp(1rem, 12vh, 7rem);
+  width: min(40rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(36rem, calc(100dvh - var(--dk-search-top) - 1rem));
+  margin: var(--dk-search-top) auto 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  color: var(--color-dk-popover-foreground);
+  background: var(--color-dk-popover);
+  box-shadow: 0 24px 60px -20px rgb(15 23 42 / 0.3), var(--dk-popover-shadow);
+}
+
+.dark .dk-search {
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.8), var(--dk-popover-shadow);
+}
+
+/* Only while open: `display` on the dialog itself would show it closed. */
+.dk-search[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dk-search::backdrop {
+  background: rgb(15 23 42 / 0.28);
+}
+
+.dark .dk-search::backdrop {
+  background: rgb(0 0 0 / 0.62);
+}
+
+@keyframes dk-search-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem) scale(0.985);
+  }
+}
+
+@keyframes dk-search-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dk-search[open] {
+    animation: dk-search-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .dk-search[open]::backdrop {
+    animation: dk-search-fade 140ms ease-out;
+  }
+}
+
+.dk-search-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.25rem;
+  /* The icon over the results' icons and the field's text over their titles; the close button's
+     right edge over the right edge of their text. */
+  padding: 0 1.25rem 0 1.1875rem;
+  color: var(--color-dk-muted-foreground);
+}
+
+/* The field's text sits 0.44px under the middle of the row, and the icon with it. */
+.dk-search-head > svg {
+  flex: none;
+  translate: 0 0.5px;
+}
+
+/* 16px, under which a phone zooms the page in on a field as it takes the focus. */
+.dk-search-head input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--color-dk-headings);
+  background: none;
+  outline: none;
+}
+
+.dk-search-head input::placeholder {
+  color: var(--color-dk-muted-foreground);
+  opacity: 0.85;
+}
+
+.dk-search-close {
+  flex: none;
+  display: flex;
+  border-radius: 0;
+  transition: color 120ms;
+}
+
+.dk-search-close:hover {
+  color: var(--color-dk-foreground);
+}
+
+.dk-search-close kbd {
+  display: flex;
+  align-items: center;
+  height: 1.375rem;
+  /* Lower case has no capitals to centre: its letters sat 0.8px low, and text moves a whole pixel. */
+  padding: 0 0.375rem 2px;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.dk-search-close svg {
+  display: none;
+}
+
+/* A device with no keyboard has no Escape: the button is a cross, a finger wide, its ink's right
+   edge where the chip's was. */
+@media (pointer: coarse) {
+  .dk-search-close {
+    margin-inline-end: -0.75rem;
+    padding: 0.5rem;
+  }
+
+  .dk-search-close kbd {
+    display: none;
+  }
+
+  .dk-search-close svg {
+    display: block;
+  }
+}
+
+.dk-search-note,
+.dk-search-list {
+  border-top: 1px solid var(--color-dk-border);
+}
+
+.dk-search-note {
+  padding: 1.75rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-dk-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* An index that arrives at once never says it is loading: the note takes no room for its first
+   400ms, so a quick index leaves nothing to flash. */
+@keyframes dk-search-wait {
+  0%,
+  99% {
+    height: 0;
+    padding-block: 0;
+    border-top-width: 0;
+    opacity: 0;
+  }
+}
+
+.dk-search-wait {
+  overflow: hidden;
+  animation: dk-search-wait 400ms both;
+}
+
+.dk-search-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 0.5rem;
+}
+
+.dk-search-group + .dk-search-group {
+  margin-top: 0.25rem;
+}
+
+/* A result: its icon, its title and, when the query matched under the title, that text. A page's
+   sections sit under it, their icons under the page's title. The marked row is the one Enter
+   follows; a pointer moving over a row marks it, so there is no hover of its own. */
+.dk-search-row {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  padding: 0.4375rem 0.75rem;
+  border-radius: 0;
+  color: var(--color-dk-muted-foreground);
+}
+
+/* A section's icon starts where the page's title does, ink to ink. */
+.dk-search-row[data-section] {
+  padding-inline-start: 2.375rem;
+}
+
+.dk-search-row[aria-selected='true'] {
+  background: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc), transparent);
+}
+
+.dk-search-row > svg {
+  margin-top: 0.125rem;
+}
+
+.dk-search-title,
+.dk-search-excerpt {
+  grid-column: 2;
+}
+
+.dk-search-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.90625rem;
+  line-height: 1.25rem;
+  color: var(--color-dk-foreground);
+}
+
+.dk-search-row:not([data-section]) .dk-search-title {
+  font-weight: 600;
+  color: var(--color-dk-headings);
+}
+
+.dk-search-trail::after {
+  content: '›';
+  padding: 0 0.375rem;
+}
+
+.dk-search-trail {
+  color: var(--color-dk-muted-foreground);
+}
+
+.dk-search-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+/* A line of a code block: one line, as code. */
+.dk-search-excerpt[data-code] {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dk-search-row code {
+  border-radius: 0.25rem;
+  padding: 0.0625rem 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc), transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.dk-search-row[aria-selected='true'] code {
+  background: color-mix(in oklab, var(--dk-code-tint) var(--dk-wash-toc-active), transparent);
+}
+
+.dk-search-excerpt[data-code] code {
+  padding: 0;
+  background: none;
+}
+
+/* What the query matched: the accent's wash, a pixel past the letters at each end. A box of its
+   own, so its height is the line's and not the face's ascent and descent, which on a face with a
+   tall line box ran the wash into the lines above and below. */
+.dk-search-row mark {
+  display: inline-block;
+  margin: 0 -1px;
+  padding: 0 1px;
+  border-radius: 0.1875rem;
+  line-height: 1.3;
+  color: inherit;
+  background: color-mix(in oklab, var(--dk-accent) 28%, transparent);
+}
+
+.dk-search-excerpt mark {
+  color: var(--color-dk-foreground);
+}
+
+/* A phone: the whole screen, so the results have all the room the keyboard leaves. */
+@media (max-width: 39.99rem) {
+  .dk-search {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dk-search-head {
+    height: 3.5rem;
+  }
+}
+
+/* ── The star under the table of contents (`TocStar` in chrome.tsx) ─────────────────────────────
+   After the entries, as nub's docs end theirs: a hairline, the repository's mark and name in the
+   entries' muted colour, and the handwritten note hanging under the link, its arrow's tip (32, 38)
+   in its 120 × 100 drawing, 6px under the link's bottom middle. The padding under the link holds the
+   drawing, which is placed absolutely and so takes no room of its own. */
+.dk-toc-star {
+  margin-top: 1rem;
+  padding: 1rem 0 5.25rem 0.75rem;
+  border-top: 1px solid var(--color-dk-border);
+}
+
+.dk-toc-star-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.dk-toc-star-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-block: 0.375rem;
+  font-size: 0.875rem;
+  color: var(--color-dk-muted-foreground);
+  transition: color 120ms;
+}
+
+.dk-toc-star-link:hover {
+  color: var(--color-dk-accent-foreground);
+}
+
+.dk-toc-star-note {
+  position: absolute;
+  left: calc(50% - 32px);
+  top: calc(100% - 32px);
+  width: 120px;
+  height: 100px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.dk-toc-star-note svg {
+  position: absolute;
+  inset: 0;
+  width: 120px;
+  height: 100px;
+}
+
+.dk-toc-star-note path {
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dk-toc-star-note > span {
+  position: absolute;
+  left: 50px;
+  top: 62px;
+  white-space: nowrap;
+  font: 600 1.125rem / 1 var(--font-hand);
+  transform: rotate(-3deg);
+}
+
+/* ── Blueprint Rails default chrome (`DocsShell` with `topbar = true`) ── */
+.dk-topbar {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .dk-shell-bp {
+    overflow-x: clip;
+    --dk-bp-sidebar: 232px;
+    --dk-bp-toc: 0px;
+    --dk-bp-col: var(--dk-column, 40rem);
+  }
+
+  .dk-shell-bp[data-dk-single] {
+    --dk-bp-sidebar: 268px;
+  }
+
+  .dk-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: block;
+    height: 3.5rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--color-dk-border) 88%, transparent);
+    background: color-mix(in oklab, var(--color-dk-background) 72%, transparent);
+    /* Put -webkit-backdrop-filter before backdrop-filter: LightningCSS drops unprefixed
+       backdrop-filter if the prefixed property comes second. */
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow:
+      inset 0 -1px 0 rgb(255 255 255 / 0.45),
+      0 1px 12px -4px rgb(0 0 0 / 0.06);
+  }
+
+  .dark .dk-topbar {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--color-dk-card) 74%, transparent),
+      color-mix(in oklab, var(--color-dk-background) 68%, transparent)
+    );
+    border-bottom-color: color-mix(in oklab, var(--color-dk-border) 88%, rgb(255 255 255 / 0.14));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 4px 18px -6px rgb(0 0 0 / 0.55);
+  }
+
+  .dk-topbar-inner {
+    position: relative;
+    max-width: calc(var(--dk-bp-sidebar) + var(--dk-bp-col) + 4rem + var(--dk-bp-toc));
+    height: 100%;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  /* Precision 11px '+' drafting crosshairs centered dead-on the 1px outer rail intersections */
+  .dk-topbar-inner::before,
+  .dk-topbar-inner::after {
+    content: '';
+    position: absolute;
+    bottom: -6px;
+    width: 11px;
+    height: 11px;
+    pointer-events: none;
+    z-index: 41;
+    background:
+      linear-gradient(var(--color-dk-muted-foreground), var(--color-dk-muted-foreground)) center / 11px 1px no-repeat,
+      linear-gradient(var(--color-dk-muted-foreground), var(--color-dk-muted-foreground)) center / 1px 11px no-repeat;
+    opacity: 0.58;
+  }
+
+  .dk-topbar-inner::before {
+    left: -5px;
+  }
+
+  .dk-topbar-inner::after {
+    right: -5px;
+  }
+
+  .dk-topbar-brand {
+    display: inline-flex;
+    align-items: center;
+    transition: filter 180ms ease, opacity 160ms ease;
+  }
+
+  .dk-topbar-brand:hover svg,
+  .dk-topbar-brand:hover img {
+    filter: drop-shadow(0 0 8px color-mix(in oklab, var(--dk-accent) 55%, transparent));
+  }
+
+  .dark .dk-topbar-brand:hover svg,
+  .dark .dk-topbar-brand:hover img {
+    filter: drop-shadow(0 0 12px color-mix(in oklab, var(--dk-accent) 85%, transparent));
+  }
+
+  .dk-topbar-right {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .dk-topnav {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    font-size: 0.84375rem;
+    line-height: 1;
+  }
+
+  .dk-topnav a {
+    color: var(--color-dk-muted-foreground);
+    text-decoration: none;
+    transition: color 120ms;
+  }
+
+  .dk-topnav a:hover,
+  .dk-topnav a[aria-current='page'] {
+    color: var(--color-dk-headings);
+  }
+
+  .dk-topbar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .dk-theme-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--color-dk-border);
+    background: transparent;
+    color: var(--color-dk-muted-foreground);
+    cursor: pointer;
+    transition: border-color 120ms, color 120ms, background-color 120ms;
+  }
+
+  .dk-theme-btn:hover {
+    color: var(--color-dk-headings);
+    border-color: color-mix(in oklab, var(--color-dk-primary) 55%, var(--color-dk-border));
+    background: color-mix(in oklab, var(--color-dk-accent) 45%, transparent);
+  }
+
+  .dk-theme-btn svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+
+  .dk-topbar-star {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2rem;
+    padding: 0 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-dk-border);
+    background: transparent;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--color-dk-headings);
+    text-decoration: none;
+    transition: border-color 120ms, background-color 120ms;
+  }
+
+  .dk-topbar-star:hover {
+    border-color: color-mix(in oklab, var(--color-dk-primary) 55%, var(--color-dk-border));
+    background: color-mix(in oklab, var(--color-dk-accent) 45%, transparent);
+  }
+
+  .dk-topbar-star svg {
+    flex: none;
+    transform: translateY(-0.5px);
+  }
+
+  /* With a count, as nub's site draws it: the mark is concentric with the pill's round end, (32px tall
+     less an 18px mark) / 2 less the 1px border = 6px in, and the star sits close to its number. */
+  .dk-topbar-star[data-dk-count] {
+    gap: 0.25rem;
+    padding: 0 0.625rem 0 0.375rem;
+    color: var(--color-dk-muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dk-topbar-star[data-dk-count]:hover {
+    color: var(--color-dk-foreground);
+  }
+
+  .dk-topbar-star[data-dk-count] > svg:first-child {
+    margin-inline-end: 0.1875rem;
+    color: var(--color-dk-headings);
+    transform: none;
+  }
+
+  /* ink-align: the bar centres the pill on a half pixel, which left the star 1.3px and the digits 0.6px high. */
+  .dk-topbar-star[data-dk-count] > :not(:first-child) {
+    transform: translateY(0.5px);
+  }
+
+  #dk-docs-layout[data-dk-topbar] {
+    --dk-docs-row-1: 3.5rem;
+  }
+
+  #dk-docs-layout[data-dk-topbar] #dk-page-list {
+    top: 3.5rem;
+    height: calc(100dvh - 3.5rem);
+    border-inline-start: 1px solid var(--color-dk-border);
+    border-inline-end: 1px solid var(--color-dk-border);
+    padding: 0 0.875rem;
+  }
+
+  #dk-docs-layout[data-dk-topbar] #dk-page-list .dk-pages-scroll {
+    /* The column's padding and, at its start, the 1px rule itself, taken into the scroller, which clips. */
+    --dk-pages-start: calc(0.875rem + 1px);
+    --dk-pages-end: 0.875rem;
+    margin-inline: calc(-1 * var(--dk-pages-start)) calc(-1 * var(--dk-pages-end));
+    padding-block-start: 1.5rem;
+    padding-inline: var(--dk-pages-start) var(--dk-pages-end);
+  }
+
+  #dk-docs-layout[data-dk-topbar] .dk-sidebar-reopen {
+    top: 4.5rem;
+  }
+
+  /* Single-page Blueprint Rails (`!pages`): left TOC column framed by rails, right rail on `#dk-page`. */
+  #dk-docs-layout[data-dk-topbar]:not([data-dk-pages]) #dk-toc {
+    top: 3.5rem;
+    height: calc(100dvh - 3.5rem);
+    border-inline-start: 1px solid var(--color-dk-border);
+    border-inline-end: 1px solid var(--color-dk-border);
+    padding-top: 1.5rem;
+    padding-inline: 1.125rem;
+    position: sticky;
+    overflow: hidden;
+  }
+
+  #dk-docs-layout[data-dk-topbar]:not([data-dk-pages]) #dk-toc > h3 {
+    height: 1.5rem;
+    padding-inline-start: 0;
+    font-variant-caps: all-petite-caps;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    color: var(--dk-label);
+  }
+
+  #dk-docs-layout[data-dk-topbar]:not([data-dk-pages]) #dk-toc > h3 > svg {
+    display: none;
+  }
+
+  #dk-docs-layout[data-dk-topbar]:not([data-dk-pages]) #dk-toc > .overflow-auto {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    margin-top: 0.25rem;
+    padding-block: 0.75rem 1.25rem;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, white 12px, white calc(100% - 12px), transparent);
+    mask-image: linear-gradient(to bottom, transparent, white 12px, white calc(100% - 12px), transparent);
+  }
+
+  #dk-docs-layout[data-dk-topbar]:not([data-dk-pages]) #dk-toc .overflow-auto a {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+
+  #dk-docs-layout[data-dk-topbar]:not([data-dk-pages]) #dk-page {
+    border-inline-end: 1px solid var(--color-dk-border);
+  }
+}
+
+@media (min-width: 64rem) and (max-width: 73.49rem) {
+  #dk-docs-layout[data-dk-topbar] #dk-page {
+    border-inline-end: 1px solid var(--color-dk-border);
+  }
+}
+
+@media (min-width: 73.5rem) {
+  .dk-shell-bp:not([data-dk-single]):not(:has(#dk-docs-layout[data-dk-wide])) {
+    --dk-bp-toc: 208px;
+  }
+
+  #dk-docs-layout[data-dk-topbar] #dk-page-list .dk-pages-foot {
+    padding-bottom: 1.5rem;
+  }
+
+  #dk-docs-layout[data-dk-topbar] #dk-toc {
+    width: var(--dk-toc-width);
+    top: 3.5rem;
+    height: calc(100dvh - 3.5rem);
+    border-inline-start: 1px solid var(--color-dk-border);
+    border-inline-end: 1px solid var(--color-dk-border);
+    padding-top: 1.5rem;
+    padding-inline: 1.125rem;
+    position: sticky;
+  }
+
+  /* Preserve both right-column rails on pages without a TOC */
+  #dk-docs-layout[data-dk-topbar]:not([data-dk-wide]):not(:has(#dk-toc))::after {
+    content: '';
+    grid-column: 4;
+    grid-row: 1 / -1;
+    width: var(--dk-toc-width);
+    border-inline-start: 1px solid var(--color-dk-border);
+    border-inline-end: 1px solid var(--color-dk-border);
+    pointer-events: none;
+  }
+
+  /* Close the outer rail at the right edge of wide (no-TOC) pages */
+  #dk-docs-layout[data-dk-topbar][data-dk-wide] #dk-page {
+    border-inline-end: 1px solid var(--color-dk-border);
+  }
+
+  /* Flush petite-caps "On this page" + quieter 13px TOC entries */
+  #dk-docs-layout[data-dk-pages] #dk-toc > h3 {
+    height: 1.5rem;
+    padding-inline-start: 0;
+    font-variant-caps: all-petite-caps;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    color: var(--dk-label);
+  }
+
+  #dk-docs-layout[data-dk-pages] #dk-toc > h3 > svg {
+    display: none;
+  }
+
+  #dk-docs-layout[data-dk-topbar] #dk-toc > .overflow-auto {
+    margin-top: 0.25rem;
+    padding-block: 0.75rem 1.25rem;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, white 12px, white calc(100% - 12px), transparent);
+    mask-image: linear-gradient(to bottom, transparent, white 12px, white calc(100% - 12px), transparent);
+  }
+
+  #dk-docs-layout[data-dk-pages] #dk-toc .overflow-auto a {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}
+
+@media (min-width: 80rem) {
+  .dk-shell-bp:not([data-dk-single]) {
+    --dk-bp-sidebar: 268px;
+  }
+
+  .dk-shell-bp:not([data-dk-single]):not(:has(#dk-docs-layout[data-dk-wide])) {
+    --dk-bp-toc: 240px;
+  }
+
+  #dk-docs-layout[data-dk-topbar][data-dk-wide] {
+    --dk-toc-width: 0px !important;
+  }
+}
+
+/* Whisper 64px drafting grid + subtle radial accent wash behind the page header */
+#dk-docs-layout[data-dk-topbar] #dk-page {
+  position: relative;
+}
+
+#dk-docs-layout[data-dk-topbar] #dk-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11.5rem;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-dk-foreground) 4.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-dk-foreground) 4.5%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  background-position: -1px -1px;
+  -webkit-mask-image: radial-gradient(ellipse 88% 95% at 24% 0%, #000 12%, transparent 88%);
+  mask-image: radial-gradient(ellipse 88% 95% at 24% 0%, #000 12%, transparent 88%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#dk-docs-layout[data-dk-topbar] #dk-page::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11.5rem;
+  background: radial-gradient(ellipse 52% 85% at 18% 0%, color-mix(in oklab, var(--dk-accent) 8%, transparent), transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dark #dk-docs-layout[data-dk-topbar] #dk-page::after {
+  background: radial-gradient(ellipse 52% 85% at 18% 0%, color-mix(in oklab, var(--dk-accent) 14%, transparent), transparent 72%);
+}
+
+#dk-docs-layout[data-dk-topbar] #dk-page > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Editorial hairline tables on recessed architectural plates */
+#dk-docs-layout[data-dk-topbar] #dk-page .prose table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--dk-plate);
+}
+
+#dk-docs-layout[data-dk-topbar] #dk-page .prose table th {
+  border: 0;
+  border-bottom: 1px solid var(--color-dk-border);
+  background: var(--dk-plate-bar);
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.71875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-dk-muted-foreground);
+  padding: 0.6875rem 0.875rem;
+}
+
+#dk-docs-layout[data-dk-topbar] #dk-page .prose table td {
+  border: 0;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-dk-border) 72%, transparent);
+  padding: 0.75rem 0.875rem;
+  vertical-align: top;
+}
+
+#dk-docs-layout[data-dk-topbar] #dk-page .prose table tr:last-child td {
+  border-bottom: 0;
+}
+
+#dk-docs-layout[data-dk-topbar] #dk-page .prose table tbody tr:hover td {
+  background: color-mix(in oklab, var(--dk-accent) 3.5%, transparent);
+}
+
+/* ── Option B: Single-row minimal docs footer (`MinimalFooter`) ── */
+#dk-docs-layout[data-dk-topbar] #dk-page .dk-footer {
+  margin-top: 2rem;
+  padding-block: 1.125rem 3rem;
+}
+
+#dk-docs-layout[data-dk-topbar] #dk-page .dk-footer a {
+  text-decoration: none;
+}
+
+.dk-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  font-size: 0.78125rem;
+  line-height: 1.25rem;
+  color: var(--color-dk-muted-foreground);
+}
+
+.dk-footer-legal {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dk-footer-variadic {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  color: var(--color-dk-muted-foreground);
+  transition: color 120ms;
+}
+
+.dk-footer-variadic:hover {
+  color: var(--color-dk-headings);
+}
+
+.dk-footer-variadic svg {
+  flex: none;
+  transform: translateY(-0.5px);
+}
+
+.dk-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.dk-footer-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-dk-muted-foreground);
+  transition: color 120ms;
+}
+
+.dk-footer-edit:hover {
+  color: var(--color-dk-headings);
+}
+
+.dk-gh-split {
+  display: inline-flex;
+  align-items: stretch;
+  height: 1.875rem;
+  border-radius: 0;
+  border: 1px solid var(--color-dk-border);
+  background: var(--color-dk-card);
+  overflow: hidden;
+  color: var(--color-dk-headings) !important;
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1;
+  transition: border-color 140ms;
+}
+
+.dk-gh-split:hover {
+  border-color: color-mix(in oklab, var(--color-dk-primary) 55%, var(--color-dk-border));
+}
+
+.dk-gh-split-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.625rem;
+}
+
+.dk-gh-split-left svg {
+  flex: none;
+  transform: translateY(-0.5px);
+}
+
+.dk-gh-split-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5625rem;
+  border-inline-start: 1px solid var(--color-dk-border);
+  background: var(--color-dk-background);
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.71875rem;
+  font-weight: 500;
+  color: var(--color-dk-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-gh-split-count:empty {
+  display: none;
+}
+
+/* ── Row-aligned editorial comparison columns (`<Compare>`, `<CompareList>`) ── */
+.dk-compare {
+  margin-block: 1.75rem;
+}
+
+.dk-compare-head {
+  display: grid;
+  grid-template-columns: repeat(var(--dk-compare-cols, 2), minmax(0, 1fr));
+  gap: 2rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1.5px solid color-mix(in oklab, var(--color-dk-foreground) 18%, var(--color-dk-border));
+}
+
+.dk-compare[data-cols='3'] .dk-compare-head,
+.dk-compare[data-cols='3'] .dk-compare-cells {
+  gap: 1.5rem;
+}
+
+.dk-compare-hcol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.dk-compare-hname {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--color-dk-headings);
+}
+
+.dk-compare-hcol[data-accent] .dk-compare-hname,
+.dk-compare-cell[data-accent] .dk-compare-mobile-tool {
+  color: var(--color-dk-primary);
+}
+
+.dk-compare-hsub {
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.71875rem;
+  line-height: 1.4;
+  color: var(--color-dk-muted-foreground);
+}
+
+.dk-compare-row {
+  padding-block: 1.0625rem;
+  border-bottom: 1px solid var(--color-dk-border);
+}
+
+.dk-compare-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.25rem;
+}
+
+.dk-compare-label {
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  color: var(--color-dk-muted-foreground);
+  margin-bottom: 0.5625rem;
+}
+
+.dk-compare-cells {
+  display: grid;
+  grid-template-columns: repeat(var(--dk-compare-cols, 2), minmax(0, 1fr));
+  gap: 2rem;
+  align-items: start;
+}
+
+.dk-compare-cell {
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-dk-muted-foreground);
+}
+
+.dk-compare-mobile-tool {
+  display: none;
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-dk-muted-foreground);
+  margin-bottom: 0.125rem;
+}
+
+.dk-compare-lead {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--color-dk-headings);
+  margin-bottom: 0.1875rem;
+}
+
+.dk-compare-copy p {
+  margin: 0;
+}
+
+.dk-compare-copy p + p {
+  margin-top: 0.45rem;
+}
+
+.dk-compare-copy code,
+.dk-compare-lead code,
+.dk-compare-entry-copy code {
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.86em;
+  padding: 0.08em 0.34em;
+  border-radius: 0.3125rem;
+  background: var(--color-dk-muted);
+  color: var(--color-dk-headings);
+}
+
+.dk-compare-copy a,
+.dk-compare-entry-copy a {
+  color: var(--color-dk-headings);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--color-dk-primary) 55%, transparent);
+  text-underline-offset: 3px;
+}
+
+.dk-compare-copy a:hover,
+.dk-compare-entry-copy a:hover {
+  text-decoration-color: var(--color-dk-primary);
+}
+
+/* Flat hairline-ruled landscape list (`<CompareList>` / `<CompareEntry>`) */
+.dk-compare-list {
+  margin-block: 1.5rem;
+  border-top: 1.5px solid color-mix(in oklab, var(--color-dk-foreground) 18%, var(--color-dk-border));
+  border-bottom: 1.5px solid color-mix(in oklab, var(--color-dk-foreground) 18%, var(--color-dk-border));
+}
+
+.dk-compare-entry {
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  gap: 1.25rem;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--color-dk-border);
+  align-items: baseline;
+}
+
+.dk-compare-entry:last-child {
+  border-bottom: 0;
+}
+
+.dk-compare-entry-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-dk-headings);
+}
+
+.dk-compare-entry[data-accent] .dk-compare-entry-name,
+.dk-compare-entry[data-accent] .dk-compare-entry-meta {
+  color: var(--color-dk-primary);
+}
+
+.dk-compare-entry-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--color-dk-foreground) 25%, transparent);
+  text-underline-offset: 3px;
+}
+
+.dk-compare-entry-link:hover {
+  text-decoration-color: var(--color-dk-primary);
+}
+
+.dk-compare-entry-where {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-dk-muted-foreground);
+  margin-top: 0.125rem;
+}
+
+.dk-compare-entry-meta {
+  font-family: var(--font-code, var(--font-mono));
+  font-size: 0.71875rem;
+  line-height: 1.45;
+  color: var(--color-dk-headings);
+  margin-bottom: 0.25rem;
+}
+
+.dk-compare-entry-copy {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-dk-muted-foreground);
+}
+
+.dk-compare-entry-copy p {
+  margin: 0;
+}
+
+@media (max-width: 44rem) {
+  .dk-compare-head {
+    display: none;
+  }
+
+  .dk-compare-cells,
+  .dk-compare[data-cols='3'] .dk-compare-cells {
+    grid-template-columns: 1fr;
+    gap: 0.875rem;
+  }
+
+  .dk-compare-mobile-tool {
+    display: block;
+  }
+
+  .dk-compare-entry {
+    grid-template-columns: 1fr;
+    gap: 0.375rem;
+  }
+}
+
+/* ── Breadcrumb eyebrow segments (`DocsShell` `eyebrow={string[]}`) ── */
+.dk-eyebrow-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.dk-eyebrow-sep {
+  color: var(--color-dk-muted-foreground);
+  opacity: 0.55;
+}
+
+/* ── Blueprint Rails accent hover borders on topbar/sidebar controls ── */
+.dk-shell-bp .dk-theme-btn:hover,
+.dk-shell-bp .dk-topbar-star:hover,
+.dk-shell-bp .dk-search-field:hover,
+.dk-shell-bp .dk-gh-split:hover {
+  border-color: color-mix(in oklab, var(--dk-accent) 55%, var(--color-dk-border));
+}
+
+/* ── Framed screenshots & media (`.dk-shot`, `.dk-shot-pair`) ── */
+#dk-page .dk-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 1rem 0 1.5rem;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  background: var(--dk-plate);
+}
+
+.dark #dk-page .dk-shot {
+  border-color: var(--color-dk-border);
+  background: var(--dk-plate);
+}
+
+#dk-page .dk-shot-pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+}
+
+#dk-page .dk-shot-pair .dk-shot {
+  margin: 0;
+}
+
+/* ── Sidebar product switcher (`<ProductSwitcher>`, components/product-switcher.tsx) ── */
+.dk-switcher {
+  position: relative;
+  width: 100%;
+}
+
+.dk-switcher-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+  width: 100%;
+  padding: 0.4375rem 0.5rem;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  background: var(--color-dk-background);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms, background-color 120ms;
+}
+
+.dk-switcher-trigger:hover,
+.dk-switcher-trigger[aria-expanded='true'] {
+  border-color: color-mix(in oklab, var(--dk-accent) 55%, var(--color-dk-border));
+  background: color-mix(in oklab, var(--color-dk-accent) 45%, var(--color-dk-card));
+}
+
+.dk-switcher-trigger:focus-visible,
+.dk-switcher-option:focus-visible {
+  outline: 2px solid var(--color-dk-ring);
+  outline-offset: 1px;
+}
+
+.dk-switcher-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dk-tick-hover);
+  flex: none;
+}
+
+.dark .dk-switcher-tile {
+  border: 0;
+  background: transparent;
+  color: var(--dk-accent);
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--dk-accent) 45%, transparent));
+}
+
+.dk-switcher-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+}
+
+.dk-switcher-title {
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+  color: var(--color-dk-headings);
+  white-space: nowrap;
+}
+
+.dk-switcher-sub {
+  font-size: 0.71875rem;
+  line-height: 1rem;
+  color: var(--color-dk-muted-foreground);
+  white-space: nowrap;
+}
+
+.dk-switcher-chevrons {
+  flex: none;
+  color: var(--color-dk-muted-foreground);
+  opacity: 0.8;
+  transition: color 120ms;
+}
+
+.dk-switcher-trigger:hover .dk-switcher-chevrons {
+  color: var(--color-dk-foreground);
+}
+
+.dk-switcher-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  min-width: max-content;
+  top: calc(100% + 0.3125rem);
+  z-index: 50;
+  padding: 0.25rem;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  background: var(--color-dk-popover);
+  color: var(--color-dk-popover-foreground);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.18), 0 2px 6px -1px rgb(0 0 0 / 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.dark .dk-switcher-menu {
+  box-shadow: 0 18px 40px -10px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+.dk-switcher-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+  width: 100%;
+  padding: 0.4375rem 0.5rem;
+  border-radius: 0;
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 100ms;
+}
+
+.dk-switcher-option:hover {
+  background: var(--color-dk-accent);
+}
+
+.dk-switcher-option[data-active] {
+  background: color-mix(in oklab, var(--color-dk-accent) 65%, transparent);
+}
+
+.dk-switcher-check {
+  flex: none;
+  margin-inline-start: 0.25rem;
+  color: var(--color-dk-primary);
+  visibility: hidden;
+}
+
+.dk-switcher-option[data-active] .dk-switcher-check {
+  visibility: visible;
+}
+
+/* ── Overview link cards (`<LinkCards>` / `<LinkCard>`, components/link-cards.tsx) ── */
+.dk-link-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+}
+
+@media (max-width: 38rem) {
+  .dk-link-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dk-link-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.9375rem 1rem;
+  border: 1px solid var(--color-dk-border);
+  border-radius: 0;
+  background: var(--color-dk-background);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 140ms, background-color 140ms;
+}
+
+.dk-link-card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--dk-accent), transparent);
+  opacity: 0;
+  transition: opacity 160ms;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dk-link-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 3;
+  color: var(--dk-tick-hover);
+  opacity: 0;
+  transition: opacity 160ms;
+  background: var(--dk-corner-marks);
+}
+
+.dk-link-card:hover,
+.dk-shell-bp .dk-link-card:hover {
+  border-color: var(--color-dk-border);
+  background: var(--dk-plate);
+  box-shadow: none;
+}
+
+.dk-link-card:hover::before,
+.dk-link-card:hover::after {
+  opacity: 1;
+}
+
+.dk-link-card:focus-visible {
+  outline: 2px solid var(--color-dk-ring);
+  outline-offset: 1px;
+}
+
+.dk-link-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dk-link-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-dk-muted-foreground);
+  transition: color 140ms;
+  flex: none;
+}
+
+.dk-link-card-icon svg {
+  width: 1rem;
+  height: 1rem;
+  display: block;
+}
+
+.dk-link-card:hover .dk-link-card-icon {
+  color: var(--dk-tick-hover);
+}
+
+.dk-link-card-icon svg.is-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dk-link-card-title {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--color-dk-headings);
+  white-space: nowrap;
+}
+
+.dk-link-card-arrow {
+  margin-inline-start: auto;
+  color: var(--color-dk-muted-foreground);
+  opacity: 0;
+  flex: none;
+  transition: opacity 120ms, transform 120ms;
+}
+
+.dk-link-card:hover .dk-link-card-arrow {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+.dk-link-card-desc {
+  margin: 0;
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  color: var(--color-dk-muted-foreground);
+}

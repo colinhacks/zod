@@ -1,0 +1,8 @@
+# Darjeeling's synced copy (sync.mjs): every file of it is committed, even where the site ignores a
+# name such as dist/.
+!/LICENSE
+!/README.md
+!/THIRD_PARTY_LICENSES
+!/dist/
+!/package.json
+!/sync.mjs
