@@ -11,7 +11,7 @@ export type DocEntry = {
     unpublished?: boolean;
 };
 export type Page<Data extends DocEntry = DocEntry> = {
-    /** The file, relative to `content/docs`. */
+    /** The file, relative to the site's folder of pages. */
     path: string;
     absolutePath: string;
     /** `/` for `index.mdx`, `/<slug>` for any other. */

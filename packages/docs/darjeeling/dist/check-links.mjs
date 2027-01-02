@@ -5,7 +5,7 @@
 //   npx darjeeling-check-links build/client --site https://example.dev [--redirect-anchors /] [--ignore /api/]
 //
 // - It reads every .html file under the directory, and from each the ids it carries (`id="…"`) and the
-//   links it makes (`href="…"`).
+//   links it makes (`href="…"`), and the links (`](…)`) of every Markdown file (`.md`, `/llms.txt`).
 // - A link counts when it starts with `/` or `#`, or with the `--site` origin. The origin's links are
 //   read out of the page's text too, so a URL written in a code block (an agent's instructions, say)
 //   is checked like a link.
@@ -34,6 +34,8 @@ const root = path.resolve(dir);
 
 /** Every .html file under the build, by the path a link names it with. */
 const pages = new Map();
+/** Every Markdown file under the build, by its path: `/config.md`, `/llms.txt`. */
+const markdown = new Map();
 const walk = (at) => {
   for (const name of readdirSync(at)) {
     const file = path.join(at, name);
@@ -42,7 +44,7 @@ const walk = (at) => {
       const rel = '/' + path.relative(root, file).split(path.sep).join('/');
       const route = rel.endsWith('/index.html') ? rel.slice(0, -'index.html'.length).replace(/(.)\/$/, '$1') : rel.slice(0, -'.html'.length);
       pages.set(route, readFileSync(file, 'utf8'));
-    }
+    } else if (/\.(md|txt)$/.test(name)) markdown.set('/' + path.relative(root, file).split(path.sep).join('/'), readFileSync(file, 'utf8'));
   }
 };
 walk(root);
@@ -78,15 +80,11 @@ function resolve(pathname) {
 const dead = new Map();
 const note = (link, from) => dead.set(link, [...(dead.get(link) ?? []), from]);
 
-for (const [from, html] of pages) {
-  const links = [...html.matchAll(/\shref="([^"]*)"/g)].map((m) => m[1]);
-  // The site's own URLs written as text, in a code block or a sentence, are links too.
-  if (site) {
-    // The page's text, without its scripts and styles (a hydration payload repeats the text, escaped).
-    const text = decode(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, ''));
-    const own = new RegExp(`${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(/[^\\s"'<>)\\]\`,]*)?`, 'g');
-    for (const m of text.matchAll(own)) links.push(m[0].replace(/[.;:]$/, ''));
-  }
+/** The site's own URLs written as text, in a code block or a sentence. */
+const own = site && new RegExp(`${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(/[^\\s"'<>)\\]\`,]*)?`, 'g');
+const ownUrls = (text) => (own ? [...text.matchAll(own)].map((m) => m[0].replace(/[.;:]$/, '')) : []);
+
+function check(from, links) {
   for (const href of new Set(links)) {
     const t = target(href, from);
     if (!t || ignored.some((prefix) => t.pathname.startsWith(prefix))) continue;
@@ -94,6 +92,23 @@ for (const [from, html] of pages) {
     if (!found) note(href, from);
     else if (t.hash && found.page && !redirecting.has(found.page) && !ids.get(found.page).has(t.hash)) note(href, from);
   }
+}
+
+for (const [from, html] of pages) {
+  // The page's text, without its scripts and styles (a hydration payload repeats the text, escaped). A
+  // tag inside a line (a highlighted URL's), or a comment React leaves between two texts, joins what it separates; any other (a table's cell) parts it.
+  const text = decode(
+    html
+      .replace(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, '')
+      .replace(/<\/?(?:a|b|code|em|i|kbd|mark|small|span|strong|sub|sup|wbr)\b[^>]*>/gi, '')
+      .replace(/<[^>]+>/g, ' '),
+  );
+  check(from, [...[...html.matchAll(/\shref="([^"]*)"/g)].map((m) => m[1]), ...ownUrls(text)]);
+}
+// A link in a code block is an example, not a link, but the site's own URLs count there too.
+for (const [from, text] of markdown) {
+  const prose = text.replace(/^( *)(`{3,}|~{3,}).*\n[\s\S]*?^\1\2 *$/gm, '').replace(/`[^`\n]+`/g, '');
+  check(from, [...[...prose.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]), ...ownUrls(text)]);
 }
 
 if (dead.size) {

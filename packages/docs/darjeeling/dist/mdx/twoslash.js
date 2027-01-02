@@ -25,6 +25,37 @@ export function mountPackage({ name, root, entries }) {
     }
     return files;
 }
+const GLOBALS = 'darjeeling-globals';
+/** Each of `globals` as the name a program has in its `types`: a package mounted for it, whose own `types` is the file, where its imports resolve as they do for the site. */
+const globalNames = (globals = []) => globals.map((_, i) => `${GLOBALS}/${i}`);
+/** The files mounted into every block: those of `packages`, and a package.json for each of `globals`. */
+function mountedFiles({ packages = [], globals = [] }) {
+    const files = Object.assign({}, ...packages.map(mountPackage));
+    globalNames(globals).forEach((name, i) => {
+        files[`node_modules/${name}/package.json`] = JSON.stringify({ name, types: path.posix.relative(`node_modules/${name}`, globals[i].replace(/\\/g, '/')) });
+    });
+    return files;
+}
+/** The text of each of `globals` and of every file of the site it imports, for the cache's key. */
+function globalSources(globals = [], root, compilerOptions) {
+    const sources = new Map();
+    const pending = globals.map((file) => path.resolve(root, file));
+    for (let file = pending.pop(); file; file = pending.pop()) {
+        if (sources.has(file))
+            continue;
+        const text = readFileSync(file, 'utf8');
+        sources.set(file, text);
+        const { importedFiles, referencedFiles } = ts.preProcessFile(text);
+        for (const { fileName } of referencedFiles)
+            pending.push(path.resolve(path.dirname(file), fileName));
+        for (const { fileName } of importedFiles) {
+            const found = ts.resolveModuleName(fileName, file, { moduleResolution: ts.ModuleResolutionKind.Bundler, ...compilerOptions }, ts.sys).resolvedModule;
+            if (found && !found.isExternalLibraryImport)
+                pending.push(found.resolvedFileName);
+        }
+    }
+    return [...sources.values()];
+}
 /**
  * TypeScript whose file system also holds `files`, by absolute path: what Twoslash reads through it
  * finds them as files on disk.
@@ -58,9 +89,10 @@ function withFiles(files) {
  * server gives a module (2026-12-12). Twoslash's own `fsMap` would hold them too, but it takes the
  * disk away from every block, and with it the site's `node_modules`.
  */
-export function twoslashOptions({ packages = [], compilerOptions = {} } = {}, root = process.cwd()) {
+export function twoslashOptions(options = {}, root = process.cwd()) {
+    const { globals = [], compilerOptions = {} } = options;
     const vfsRoot = root.replace(/\\/g, '/');
-    const files = Object.entries(Object.assign({}, ...packages.map(mountPackage)));
+    const files = Object.entries(mountedFiles(options));
     return {
         vfsRoot,
         tsModule: withFiles(new Map(files.map(([file, text]) => [`${vfsRoot}/${file}`, text]))),
@@ -70,6 +102,7 @@ export function twoslashOptions({ packages = [], compilerOptions = {} } = {}, ro
             allowImportingTsExtensions: true,
             noEmit: true,
             ...compilerOptions,
+            ...(globals.length ? { types: [...(compilerOptions.types ?? []), ...globalNames(globals)] } : {}),
         },
     };
 }
@@ -95,14 +128,17 @@ function hoverNames(code) {
 /** A block's name for the page's Markdown and the variant a copy of it shows (above). */
 const blockLine = /^\/\/ @docs-block: (\w+)\n/m;
 const variantLine = /^\/\/ @variant: (.*)\n/m;
-/** The lockfile of the site, which names the versions of everything a block's result depends on. */
+/** The lockfile of the site, which names the versions of everything a block's result depends on: its own, or for a member of a workspace the nearest one above it. */
 function lockfile(site) {
-    for (const name of ['pnpm-lock.yaml', 'package-lock.json', 'bun.lock', 'yarn.lock']) {
-        const file = path.join(site, name);
-        if (existsSync(file))
-            return readFileSync(file, 'utf8');
+    for (let dir = site;; dir = path.dirname(dir)) {
+        for (const name of ['nub.lock', 'pnpm-lock.yaml', 'package-lock.json', 'bun.lock', 'yarn.lock']) {
+            const file = path.join(dir, name);
+            if (existsSync(file))
+                return readFileSync(file, 'utf8');
+        }
+        if (path.dirname(dir) === dir)
+            return '';
     }
-    return '';
 }
 /**
  * Shiki's Twoslash transformer (./twoslash-transformer.ts) with the site's options, a cache on disk, the `@hover` directive,
@@ -112,14 +148,15 @@ function lockfile(site) {
  * the dev server checks again only the blocks an edit changed: without it every compile checked every
  * block, and the dev server's memory grew by gigabytes per edit until it stopped (Reylo's site,
  * 2026-10-11). The directory is named for everything else a result depends on (the mounted
- * packages' source, the compiler options, the site's dependencies), so none of it can go stale.
+ * packages' source, the compiler options, the site's dependencies, its `cacheKey`), so none of it can go stale.
  */
 export function docsTwoslash(options = {}) {
     const site = process.cwd();
     const twoslash = twoslashOptions(options, site);
     const limit = options.docsLimit ?? 400;
-    const files = Object.assign({}, ...(options.packages ?? []).map(mountPackage));
-    const key = createHash('sha256').update(JSON.stringify({ files, compilerOptions: twoslash.compilerOptions })).update(lockfile(site)).digest('hex').slice(0, 12);
+    const globals = globalNames(options.globals);
+    const files = [mountedFiles(options), globalSources(options.globals, site, twoslash.compilerOptions)];
+    const key = createHash('sha256').update(JSON.stringify({ files, compilerOptions: twoslash.compilerOptions, cacheKey: options.cacheKey })).update(lockfile(site)).digest('hex').slice(0, 12);
     const processHoverInfo = (info) => {
         const text = defaultHoverInfoProcessor(info);
         return options.processHoverInfo ? options.processHoverInfo(text) : text;
@@ -147,7 +184,9 @@ export function docsTwoslash(options = {}) {
     transformer.preprocess = function (source, shikiOptions) {
         const id = source.match(blockLine)?.[1];
         const variant = source.match(variantLine)?.[1]?.trim() ?? '';
-        const { code, names } = hoverNames(source.replace(blockLine, '').replace(variantLine, ''));
+        const { code: own, names } = hoverNames(source.replace(blockLine, '').replace(variantLine, ''));
+        // A block's own `types` take the place of the program's, which hold the globals.
+        const code = globals.length ? own.replace(/^([ \t]*\/\/ ?@types: ?.*\S)[ \t]*$/gm, `$1,${globals}`) : own;
         const result = preprocess.call(this, code, shikiOptions);
         const meta = this.meta.twoslash;
         if (id && meta)

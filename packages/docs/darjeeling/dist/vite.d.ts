@@ -13,7 +13,7 @@ export type DarjeelingOptions = {
      */
     mdx?: MdxOptionsFn;
     /**
-     * The site's collections beside `docs` (`content/docs`), by name: a folder, or a folder and the
+     * The site's collections beside `docs` (its pages, `content/docs`), by name: a folder, or a folder and the
      * schema each file's frontmatter must pass. Export the object from vite.config.ts as `collections`
      * as well, and `collections/server` and `collections/browser` are typed from it.
      */
@@ -26,4 +26,4 @@ export type DarjeelingOptions = {
  * Darjeeling's renderer over the site's routes (`docsRoutes()` unless it names its own), and
  * Darjeeling's own for `vite dev`.
  */
-export declare function darjeeling({ routes, root, appDirectory, buildDirectory, comments, ...options }?: DarjeelingOptions): PluginOption[];
+export declare function darjeeling({ routes, root, appDirectory, buildDirectory, comments, notFoundScripts, ...options }?: DarjeelingOptions): PluginOption[];

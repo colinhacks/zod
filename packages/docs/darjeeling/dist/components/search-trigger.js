@@ -45,13 +45,13 @@ export function SearchField({ onOpen }) {
         return null;
     return (_jsxs("button", { type: "button", className: "dk-search-field", "aria-haspopup": "dialog", "aria-keyshortcuts": "Meta+K Control+K /", ...open, children: [_jsx(SearchIcon, { size: 15 }), _jsx("span", { children: "Search" }), _jsx("kbd", { "aria-hidden": "true", children: hotKey.map((key, i) => (_jsx("span", { children: key.display }, i))) })] }));
 }
-/** The search as an icon, for a row of icons. */
-export function SearchButton({ className }) {
+/** A button that opens the search, for a site's own header too: an icon, or `children`. Nothing on a site without search. */
+export function SearchButton({ children, ...props }) {
     const { enabled } = useSearchContext();
     const open = useOpenSearch();
     if (!enabled)
         return null;
-    return (_jsx("button", { type: "button", className: className, "aria-label": "Search", "aria-haspopup": "dialog", ...open, children: _jsx(SearchIcon, { size: 18 }) }));
+    return (_jsx("button", { type: "button", "aria-label": children ? undefined : 'Search', "aria-haspopup": "dialog", "aria-keyshortcuts": "Meta+K Control+K /", ...props, ...open, children: children ?? _jsx(SearchIcon, { size: 18 }) }));
 }
 const typing = (event) => {
     const target = event.composedPath?.()[0] ?? event.target;

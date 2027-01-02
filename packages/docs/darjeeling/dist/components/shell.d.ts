@@ -21,7 +21,7 @@ type Tree = Root;
 export type { PageList } from './page-list';
 /** The page tree `DocsShell` takes (`tree`), as `source.getPageTree()` gives it. */
 export type { Root as PageTree } from '../page-tree';
-export declare function DocsShell({ tree, eyebrow, title, description, headerAfter, toc, hideToc, fold, centered, pages, pageTitle, brand, github, topbar, nav, editUrl, variadic, stars, star, before, titleAside, footer, children, }: {
+export declare function DocsShell({ tree, eyebrow, title, description, headerAfter, toc, hideToc, fold, centered, pages, pageTitle, brand, github, topbar, nav, editUrl, variadic, stars, star, pager, collapsible, before, titleAside, footer, children, }: {
     /** The page tree (`source.getPageTree()`). */
     tree: Tree;
     /** Optional parent-section breadcrumb or eyebrow rendered above the title. Pass an array of segments for automatic `/` separators. */
@@ -67,6 +67,10 @@ export declare function DocsShell({ tree, eyebrow, title, description, headerAft
     stars?: ReactNode;
     /** Whether the table of contents ends with `TocStar`; defaults to `false` when `topbar` is on (so the right rail stays TOC-only with no duplicate GitHub link) and `true` otherwise. */
     star?: boolean;
+    /** With `pages`, whether the page ends with links to the previous and next ones. */
+    pager?: boolean;
+    /** With `pages`, whether the left column has the button that hides it. */
+    collapsible?: boolean;
     /** Rendered before the title, outside the page's prose: a script of structured data, say. */
     before?: ReactNode;
     /** Rendered at the right end of the title's row, above its rule: `<CopyAgentPrompt />`, say. */

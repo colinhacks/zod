@@ -13,7 +13,7 @@ export type Site = {
     pageTitle?: (title: string) => string;
     /** A page's address, for a site that routes its pages itself (Reylo's `migrate-cli` at `/docs/migrate/cli`); `<url>/<slug>`, and `url` for the first page, when the site gives none. */
     pageUrl?: (slug: string) => string;
-    /** The site's pages in reading order, by slug (`''` for the first): `/llms.txt`, the sitemap and the prerendered paths follow it. Every page in `content/docs`, the first page first, when the site gives none. */
+    /** The site's pages in reading order, by slug (`''` for the first): `/llms.txt`, the sitemap and the prerendered paths follow it. Every page the site has, the first page first, when it gives none. */
     pages?: readonly string[];
     /** One line on what the product does, for the web app manifest. */
     description?: string;
@@ -44,6 +44,12 @@ export type Site = {
     ogAlt?: string;
     /** The logo, fonts and colours of the card Darjeeling draws for each page (HANDBOOK, "Link previews"). */
     og?: OgOptions;
+    /**
+     * Whether a heading's copied link carries `?section=<id>` beside its `#<id>`, which a server never
+     * sees: as `og.sections` needs for a section's own link preview, and so the default with it. A site
+     * that answers `?section=` itself (Nub's) turns it on.
+     */
+    sectionLinks?: boolean;
     /** The project as source code, for the first page's structured data (schema.org's SoftwareSourceCode); none for a product that is not a library. */
     software?: {
         language: string | readonly string[];

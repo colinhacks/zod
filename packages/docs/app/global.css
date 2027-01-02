@@ -1,6 +1,6 @@
 @import "tailwindcss" source(none);
 /* darjeeling's colours, base styles, typography and code colours, without the rules of its own page design (style.css), which this site doesn't use */
-@import "../darjeeling/dist/base.css";
+@import "darjeeling/base.css";
 
 @source ".";
 @source "../components";

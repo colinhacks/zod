@@ -29,6 +29,8 @@ export type RehypeCodeOptions = Omit<CodeToHastOptionsCommon, 'lang' | 'transfor
     langs?: Array<LanguageInput | BuiltinLanguage>;
     /** Transformers run on every block, before the icon and the `tab` wrapper. */
     transformers?: ShikiTransformer[];
+    /** Whether a shell block with `$ ` prompts is drawn as a terminal's transcript (./terminal.ts), as it is by default. */
+    terminal?: boolean;
 };
 /** The comment notations: `// [!code highlight]`, `[!code word:…]`, `[!code ++]` and `[!code focus]`. */
 export declare const notationTransformers: () => ShikiTransformer[];

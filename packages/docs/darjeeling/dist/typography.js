@@ -1,5 +1,5 @@
 // The `prose` class: a docs page's typography, a Tailwind plugin that base.css loads with
-// `@plugin './typography.js'` (adapted; see THIRD_PARTY_LICENSES). Each rule inside `.prose` is
+// `@plugin './typography.js'`, and a site may load under another name (adapted; see THIRD_PARTY_LICENSES). Each rule inside `.prose` is
 // wrapped in `:where()`, so it weighs as the class alone, and skips anything inside `.not-prose`.
 import plugin from 'tailwindcss/plugin';
 function round(num) {
@@ -314,12 +314,13 @@ const DEFAULT = [
         },
         "a:not([data-card]):hover": { opacity: "80%" }
     },
-    colors,
-    {
-        "> :first-child": { marginTop: "0" },
-        "> :last-child": { marginBottom: "0" }
-    }
+    colors
 ];
+/** Last, so that they win over every element's own margins, a table's (`roundedTable`) among them. */
+const edges = {
+    "> :first-child": { marginTop: "0" },
+    "> :last-child": { marginBottom: "0" }
+};
 /**
  * `source` merged into `target`, recursively, as @fastify/deepmerge merges them: the keys only
  * `target` has first, then `source`'s in its order. The order is the order of the rules.
@@ -336,17 +337,25 @@ function merge(target, source) {
     return out;
 }
 /**
- * `selector` inside `.prose`, as `:where(…)` that leaves `.not-prose` alone; a pseudo-element that
+ * `selector` inside `.prose` (`className`), as `:where(…)` that leaves `.not-prose` alone; a pseudo-element that
  * ends the selector (`::marker`, `::before`) stays outside the `:where()`, where it has to be.
  */
-function inWhere(selector) {
-    const prefix = selector.startsWith('>') ? '.prose ' : '';
+function inWhere(selector, className) {
+    const prefix = selector.startsWith('>') ? `.${className} ` : '';
     const pseudo = /((?:::[\w-]+)+)$/.exec(selector)?.[1];
     const inner = pseudo && !selector.includes(',') ? selector.slice(0, -pseudo.length) : selector;
     return `:where(${prefix}${inner}):not(:where([class~="not-prose"],[class~="not-prose"] *))${pseudo && inner !== selector ? pseudo : ''}`;
 }
-/** The rules of `.prose`: its own declarations as they are, and each nested selector wrapped by `inWhere`. */
-export const proseCss = () => Object.fromEntries(Object.entries([...DEFAULT, roundedTable].reduce(merge)).map(([key, value]) => [typeof value === 'object' ? inWhere(key) : key, value]));
-export default plugin(({ addComponents }) => {
-    addComponents({ '.prose': proseCss() });
+/** The rules of `.prose`, or of another class: its own declarations as they are, and each nested selector wrapped by `inWhere`. */
+export const proseCss = (className = 'prose') => Object.fromEntries(Object.entries([...DEFAULT, roundedTable, edges].reduce(merge)).map(([key, value]) => [typeof value === 'object' ? inWhere(key, className) : key, value]));
+/**
+ * The plugin. A site that wants this typography without the docs' rules on top, which style.css writes
+ * for `.prose`, loads it again under a class of its own:
+ *
+ *   @plugin 'darjeeling/typography' { className: article; }
+ */
+const typography = plugin.withOptions((options) => ({ addComponents }) => {
+    const className = options?.className ?? 'prose';
+    addComponents({ [`.${className}`]: proseCss(className) });
 });
+export default typography;

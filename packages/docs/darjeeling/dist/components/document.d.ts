@@ -11,7 +11,7 @@ import { type ThemeOptions } from './provider';
  * address is the site's own, `/search.json`, and takes Vite's `base` here (`/docs/search.json`); one
  * that already starts with the base is left as it is.
  */
-export declare function DocsDocument({ className, tabs, head, search, theme, children, }: {
+export declare function DocsDocument({ className, tabs, head, search, theme, themeKey, keepInPlace, children, }: {
     className?: string;
     /** The page's tab groups and their values, for `tabsRestoreScript`. */
     tabs?: Record<string, readonly string[]>;
@@ -23,5 +23,9 @@ export declare function DocsDocument({ className, tabs, head, search, theme, chi
     };
     /** The theme provider's settings (next-themes'), as `{ defaultTheme: 'dark', enableSystem: false }` for a site that is dark unless its reader picks light. */
     theme?: ThemeOptions;
+    /** Whether the `d` key switches the theme. */
+    themeKey?: boolean;
+    /** Whether a pressed tab is kept under the pointer when groups above it switch with it (`KEEP_IN_PLACE_SCRIPT`). */
+    keepInPlace?: boolean;
     children: ReactNode;
 }): import("react").JSX.Element;

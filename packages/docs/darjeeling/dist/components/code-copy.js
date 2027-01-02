@@ -3,6 +3,16 @@ import { jsx as _jsx } from "react/jsx-runtime";
 import { useState } from 'react';
 import { CheckIcon, CopyIcon } from './copy-icons';
 /**
+ * Empties each blank line of a copy of the page's code, before its text is read: the line holds one
+ * space of its own (`fillEmptyLines`, ../mdx/rehype-code.ts), which isn't the code's.
+ */
+export function emptyBlankLines(clone) {
+    clone.querySelectorAll('.line').forEach((line) => {
+        if (line.childNodes.length === 1 && line.firstChild.nodeType === Node.TEXT_NODE && line.textContent === ' ')
+            line.textContent = '';
+    });
+}
+/**
  * Extracts the text a code block's copy button writes to the clipboard.
  *
  * For an ordinary code block, this copies the block's text with each `.dk-copy-ignore` (a Twoslash
@@ -12,6 +22,7 @@ import { CheckIcon, CopyIcon } from './copy-icons';
  */
 function textToCopy(pre) {
     const clone = pre.cloneNode(true);
+    emptyBlankLines(clone);
     if (!clone.querySelector('.dk-prompt')) {
         clone.querySelectorAll('.dk-copy-ignore').forEach((node) => node.replaceWith('\n'));
         return clone.textContent ?? '';

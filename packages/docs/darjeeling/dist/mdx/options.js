@@ -25,6 +25,7 @@ export async function docsMdxOptions(environment, options = {}) {
     const { recmaSharedPopups } = await import("./recma-shared-popups.js");
     const { hangingIndent } = await import("./hanging-indent.js");
     const { diagnosticsTransformer } = await import("./diagnostics.js");
+    const sections = options.sections !== false;
     const langs = ['js', 'jsx', 'ts', 'tsx'];
     for (const lang of options.langs ?? [])
         if (!langs.includes(lang))
@@ -39,7 +40,7 @@ export async function docsMdxOptions(environment, options = {}) {
             remarkImage,
             remarkCodeTab,
             remarkNpm,
-            remarkSections,
+            ...(sections ? [remarkSections] : []),
             ...(twoslash.length ? [remarkQueryBlocks] : []),
             ...(options.remarkPlugins ?? []),
             remarkStructure,
@@ -53,11 +54,12 @@ export async function docsMdxOptions(environment, options = {}) {
                     tokenizeTimeLimit: 0,
                     transformers: [...notationTransformers(), diagnosticsTransformer, ...twoslash, ...(options.transformers ?? []), hangingIndent],
                     langs,
+                    terminal: options.terminal,
                     ...(options.themes && { themes: options.themes }),
                     ...(options.colorReplacements && { colorReplacements: options.colorReplacements }),
                 },
             ],
-            rehypeSections,
+            ...(sections ? [rehypeSections] : []),
             rehypeToc,
         ],
     };

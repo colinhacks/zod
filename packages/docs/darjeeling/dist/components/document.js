@@ -15,11 +15,11 @@ import { SearchDialog, SearchIndexUrl, SearchKeys } from './search-trigger';
  * address is the site's own, `/search.json`, and takes Vite's `base` here (`/docs/search.json`); one
  * that already starts with the base is left as it is.
  */
-export function DocsDocument({ className, tabs = {}, head, search, theme, children, }) {
+export function DocsDocument({ className, tabs = {}, head, search, theme, themeKey = true, keepInPlace = true, children, }) {
     const base = useRouterOrNull()?.base ?? '/';
     const prefix = trimBase(base);
     const index = search && (prefix && search.index.startsWith(`${prefix}/`) ? search.index : withBase(search.index, base));
     const SIDEBAR_PREPAINT_SCRIPT = "try{if(localStorage.getItem('dk-sidebar-collapsed')==='1')document.documentElement.setAttribute('data-dk-sidebar-collapsed','')}catch(e){}";
-    const scripts = [Object.keys(tabs).length > 0 ? tabsRestoreScript(tabs) : '', TABS_PREPAINT_SCRIPT, KEEP_IN_PLACE_SCRIPT, SIDEBAR_PREPAINT_SCRIPT].filter(Boolean).join('\n');
-    return (_jsxs("html", { lang: "en", suppressHydrationWarning: true, className: className, children: [_jsxs("head", { children: [_jsx("meta", { charSet: "utf-8" }), _jsx("meta", { name: "viewport", content: "width=device-width, initial-scale=1" }), _jsx("script", { dangerouslySetInnerHTML: { __html: scripts } }), _jsx(Meta, {}), _jsx(Links, {}), head] }), _jsxs("body", { className: "flex flex-col min-h-screen", children: [_jsx(SearchIndexUrl, { value: index, children: _jsxs(RootProvider, { search: search ? SearchDialog : undefined, theme: theme, children: [search ? _jsx(SearchKeys, {}) : null, children] }) }), _jsx(ScrollRestoration, {}), _jsx(Scripts, {})] })] }));
+    const scripts = [Object.keys(tabs).length > 0 ? tabsRestoreScript(tabs) : '', TABS_PREPAINT_SCRIPT, keepInPlace ? KEEP_IN_PLACE_SCRIPT : '', SIDEBAR_PREPAINT_SCRIPT].filter(Boolean).join('\n');
+    return (_jsxs("html", { lang: "en", suppressHydrationWarning: true, className: className, children: [_jsxs("head", { children: [_jsx("meta", { charSet: "utf-8" }), _jsx("meta", { name: "viewport", content: "width=device-width, initial-scale=1" }), _jsx("script", { dangerouslySetInnerHTML: { __html: scripts } }), _jsx(Meta, {}), _jsx(Links, {}), head] }), _jsxs("body", { className: "flex flex-col min-h-screen", children: [_jsx(SearchIndexUrl, { value: index, children: _jsxs(RootProvider, { search: search ? SearchDialog : undefined, theme: theme, themeKey: themeKey, children: [search ? _jsx(SearchKeys, {}) : null, children] }) }), _jsx(ScrollRestoration, {}), _jsx(Scripts, {})] })] }));
 }

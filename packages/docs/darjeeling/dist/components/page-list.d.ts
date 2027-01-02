@@ -38,13 +38,15 @@ export type PageList = {
  * The left column: the name (with a desktop collapse toggle), the search field on a site with
  * search, then the pages and after them the links away from the docs and the theme switch.
  * Collapsing sets `data-dk-sidebar-collapsed` on `<html>` (persisted in `localStorage`) and
- * reveals a quiet top-left reopen button so the reader can bring the column back at any time.
+ * reveals a quiet top-left reopen button so the reader can bring the column back at any time. A
+ * column that isn't `collapsible` has neither.
  */
-export declare function PageListColumn({ list, brand, github, hasTopbar }: {
+export declare function PageListColumn({ list, brand, github, hasTopbar, collapsible }: {
     list: PageList;
     brand: ReactNode;
     github: string;
     hasTopbar?: boolean;
+    collapsible?: boolean;
 }): import("react").JSX.Element;
 /**
  * Below 64rem, where the left column is gone: the left end of the sticky strip above the page, the

@@ -13,7 +13,7 @@ export type Root = {
 export type Node = Item | Separator | Folder;
 export type Item = {
     $id?: string;
-    /** The page's file, from `content/docs`. */
+    /** The page's file, from the site's folder of pages. */
     $ref?: string;
     type: 'page';
     name: ReactNode;

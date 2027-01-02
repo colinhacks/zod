@@ -7,7 +7,8 @@
 //   npx darjeeling-check-routes build/client --lock routes.lock [--vercel vercel.json]
 //
 // - The lockfile lists one address per line, sorted. Every page the build serves goes in it (each
-//   .html file, by the address a link names it with), and so does every redirect's source.
+//   folder's index.html, by the folder's address, and any other .html file, one of `public/`, by its
+//   own), and so does every redirect's source.
 // - An address in the lockfile must be a page of the build, or the source of a redirect whose
 //   destination is a page or file of the build. `--vercel <file>` reads the redirects from a Vercel config:
 //   its `redirects` (a source with `:name` segments matches any segment there, `:name*` any rest),
@@ -47,7 +48,7 @@ const walk = (at) => {
       // The page for a missing address is no address of its own: `404.html` and `/404`, at the top or
       // under a base path (`/docs/404`), and React Router's old SPA fallback.
       if (/\/(404|__spa-fallback)(\/index)?\.html$/.test(rel)) continue;
-      pages.add(rel.endsWith('/index.html') ? rel.slice(0, -'index.html'.length).replace(/(.)\/$/, '$1') : rel.slice(0, -'.html'.length));
+      pages.add(rel.endsWith('/index.html') ? rel.slice(0, -'index.html'.length).replace(/(.)\/$/, '$1') : rel);
     }
   }
 };
