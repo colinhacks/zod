@@ -24,7 +24,7 @@
 // names a path on the machine it was synced on (test/sync.test.mjs).
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -171,6 +171,9 @@ for (const file of packed) {
   mkdirSync(path.dirname(path.join(target, file)), { recursive: true });
   writeFileSync(path.join(target, file), readFileSync(path.join(kit, file)));
 }
+// An install that links the copy's files marks its commands executable in the copy too, which git
+// would report as a change after every install.
+for (const file of Object.values(JSON.parse(readFileSync(path.join(kit, 'package.json'), 'utf8')).bin)) chmodSync(path.join(target, file), 0o755);
 writeFileSync(path.join(target, 'sync.mjs'), readFileSync(fileURLToPath(import.meta.url)));
 const entries = [...new Set([...packed, 'sync.mjs'].map((file) => file.split('/')[0]))].sort();
 writeFileSync(

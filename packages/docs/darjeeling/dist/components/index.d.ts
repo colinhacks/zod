@@ -17,6 +17,7 @@ export { defaultMdxComponents } from './mdx-defaults';
 export { prepaintMarks, usePrepaintReady } from './prepaint';
 export { ProductSwitcher, type ProductSwitcherItem } from './product-switcher';
 export { BaseTabs, BaseTabsContent, BaseTabsList, BaseTabsTrigger, type BaseTabsProps } from './tabs';
+export { SearchButton } from './search-trigger';
 export { ThemeSwitch } from './theme-switch';
 export { TOCItems, TOCProvider, TOCScrollArea } from './toc';
 export type { TOCItemType } from './anchors';

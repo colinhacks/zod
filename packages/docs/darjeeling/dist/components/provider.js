@@ -70,6 +70,6 @@ function SearchProvider({ SearchDialog, children }) {
     const value = useMemo(() => ({ enabled: true, open, hotKey: HOT_KEYS, setOpenSearch: setOpen }), [open]);
     return (_jsxs(SearchContext, { value: value, children: [_jsx(Suspense, { fallback: null, children: _jsx(SearchDialog, { open: open, onOpenChange: setOpen }) }), children] }));
 }
-export function RootProvider({ search, theme, children }) {
-    return (_jsxs(ThemeProvider, { attribute: "class", defaultTheme: "system", enableSystem: true, disableTransitionOnChange: true, ...theme, children: [_jsx(ThemeHotKey, {}), search ? _jsx(SearchProvider, { SearchDialog: search, children: children }) : children] }));
+export function RootProvider({ search, theme, themeKey = true, children }) {
+    return (_jsxs(ThemeProvider, { attribute: "class", defaultTheme: "system", enableSystem: true, disableTransitionOnChange: true, ...theme, children: [themeKey ? _jsx(ThemeHotKey, {}) : null, search ? _jsx(SearchProvider, { SearchDialog: search, children: children }) : children] }));
 }

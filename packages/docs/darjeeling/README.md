@@ -323,8 +323,8 @@ The build goes to `build/client/docs`, with `404.html` left at `build/client`. E
 Three commands check the built site:
 
 ```sh
-# every link reaches a page and a heading
-npx darjeeling-check-links build/client
+# every link reaches a page and a heading, in the pages and their Markdown
+npx darjeeling-check-links build/client --site https://acme.dev
 
 # no lone subsection, and no page without an opening sentence
 npx darjeeling-check-headings build/client

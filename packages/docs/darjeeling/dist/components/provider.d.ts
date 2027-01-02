@@ -18,9 +18,10 @@ export type SearchDialogProps = {
 };
 /** The theme provider's settings: next-themes', as `{ defaultTheme: 'dark', enableSystem: false }`. */
 export type ThemeOptions = Omit<ThemeProviderProps, 'children'>;
-export declare function RootProvider({ search, theme, children }: {
+export declare function RootProvider({ search, theme, themeKey, children }: {
     search?: ComponentType<SearchDialogProps>;
     theme?: ThemeOptions;
+    themeKey?: boolean;
     children: ReactNode;
 }): import("react").JSX.Element;
 export {};

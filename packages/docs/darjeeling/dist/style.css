@@ -721,10 +721,9 @@ figure.shiki code > :is(.twoslash-query-line, .dk-error-line) + .line:last-child
   text-indent: calc(-1 * (var(--indent, 0ch) + 2ch));
 }
 
-/* An empty line keeps a line's height: Shiki writes it as an empty element, or one holding an
-   empty span (a blank line of a ```text block), which the wrapping above draws 0px tall, so the
-   blank lines between the agent instructions' paragraphs vanished. The zero-width space is not
-   text, so a copy of the block is unchanged. */
+/* An empty line of a popup keeps a line's height: Shiki writes it as an empty element, or one
+   holding an empty span, which the wrapping above draws 0px tall. A block's own empty lines hold a
+   space (./mdx/rehype-code.ts). */
 #dk-page figure.shiki pre .line:is(:empty, :has(> span:only-child:empty))::after {
   content: '\200b';
 }

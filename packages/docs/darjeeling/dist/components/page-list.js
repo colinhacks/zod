@@ -3,6 +3,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ThemeRow } from './chrome';
 import { Link } from './link';
+import { ParseScript } from './parse-script';
 import { SearchField } from './search-trigger';
 /** Every page of the list in reading order: each linked page, then the pages under it. */
 export const pagesOf = (groups) => groups.flatMap((group) => group.items.flatMap((item) => [...(item.href ? [item] : []), ...(item.items ?? [])]));
@@ -20,6 +21,8 @@ var box = list.getBoundingClientRect(), at = item.getBoundingClientRect();
 if (at.top < box.top || at.bottom > box.bottom) list.scrollTop += at.top - box.top - (box.height - at.height) / 2;`;
 const centerCurrent = new Function('list', CENTER_CURRENT);
 const CENTER_COLUMN_SCRIPT = `try { (function (list) { ${CENTER_CURRENT} })(document.currentScript.previousElementSibling); } catch (e) {}`;
+/** A column with no button to bring it back stays, whatever the reader chose when it had one (./document.tsx). */
+const SHOW_COLUMN_SCRIPT = "document.documentElement.removeAttribute('data-dk-sidebar-collapsed');";
 function Groups({ list, onPick }) {
     const idPrefix = useId();
     const [toggled, setToggled] = useState({});
@@ -74,17 +77,20 @@ function PanelLeftIcon() {
  * The left column: the name (with a desktop collapse toggle), the search field on a site with
  * search, then the pages and after them the links away from the docs and the theme switch.
  * Collapsing sets `data-dk-sidebar-collapsed` on `<html>` (persisted in `localStorage`) and
- * reveals a quiet top-left reopen button so the reader can bring the column back at any time.
+ * reveals a quiet top-left reopen button so the reader can bring the column back at any time. A
+ * column that isn't `collapsible` has neither.
  */
-export function PageListColumn({ list, brand, github, hasTopbar }) {
+export function PageListColumn({ list, brand, github, hasTopbar, collapsible = true }) {
     const scroll = useRef(null);
     const hideBtn = useRef(null);
     const reopenBtn = useRef(null);
     const [collapsed, setCollapsed] = useState(false);
     useLayoutEffect(() => centerCurrent(scroll.current), [list.current]);
     useEffect(() => {
+        if (!collapsible)
+            document.documentElement.removeAttribute('data-dk-sidebar-collapsed');
         setCollapsed(document.documentElement.hasAttribute('data-dk-sidebar-collapsed'));
-    }, []);
+    }, [collapsible]);
     const toggle = () => {
         const next = !document.documentElement.hasAttribute('data-dk-sidebar-collapsed');
         if (next)
@@ -101,8 +107,8 @@ export function PageListColumn({ list, brand, github, hasTopbar }) {
         setCollapsed(next);
         (next ? reopenBtn : hideBtn).current?.focus();
     };
-    const hideControl = (_jsx("button", { ref: hideBtn, type: "button", className: "dk-sidebar-toggle", "aria-label": "Hide sidebar", title: "Hide sidebar", "aria-controls": "dk-page-list", "aria-expanded": !collapsed, onClick: toggle, children: _jsx(PanelLeftIcon, {}) }));
-    return (_jsxs(_Fragment, { children: [_jsxs("aside", { id: "dk-page-list", "aria-hidden": collapsed || undefined, children: [_jsxs("div", { ref: scroll, className: "dk-pages-scroll", children: [hasTopbar ? null : (_jsxs("div", { className: "dk-pages-brand", children: [brand, hideControl] })), list.header ? _jsx("div", { className: "dk-pages-header", children: list.header }) : null, hasTopbar ? (_jsxs("div", { className: "dk-sidebar-search", children: [_jsx(SearchField, {}), hideControl] })) : (_jsx(SearchField, {})), _jsx(Groups, { list: list }), _jsx(Foot, { list: list, github: github, hideThemeRow: hasTopbar })] }), _jsx("script", { dangerouslySetInnerHTML: { __html: CENTER_COLUMN_SCRIPT } })] }), _jsx("button", { ref: reopenBtn, type: "button", className: "dk-sidebar-reopen", "aria-label": "Show sidebar", title: "Show sidebar", "aria-controls": "dk-page-list", "aria-expanded": !collapsed, onClick: toggle, children: _jsx(PanelLeftIcon, {}) })] }));
+    const hideControl = collapsible ? (_jsx("button", { ref: hideBtn, type: "button", className: "dk-sidebar-toggle", "aria-label": "Hide sidebar", title: "Hide sidebar", "aria-controls": "dk-page-list", "aria-expanded": !collapsed, onClick: toggle, children: _jsx(PanelLeftIcon, {}) })) : null;
+    return (_jsxs(_Fragment, { children: [_jsxs("aside", { id: "dk-page-list", "aria-hidden": collapsed || undefined, children: [_jsxs("div", { ref: scroll, className: "dk-pages-scroll", children: [hasTopbar ? null : (_jsxs("div", { className: "dk-pages-brand", children: [brand, hideControl] })), list.header ? _jsx("div", { className: "dk-pages-header", children: list.header }) : null, hasTopbar ? (_jsxs("div", { className: "dk-sidebar-search", children: [_jsx(SearchField, {}), hideControl] })) : (_jsx(SearchField, {})), _jsx(Groups, { list: list }), _jsx(Foot, { list: list, github: github, hideThemeRow: hasTopbar })] }), _jsx(ParseScript, { html: collapsible ? CENTER_COLUMN_SCRIPT : SHOW_COLUMN_SCRIPT + CENTER_COLUMN_SCRIPT })] }), collapsible ? (_jsx("button", { ref: reopenBtn, type: "button", className: "dk-sidebar-reopen", "aria-label": "Show sidebar", title: "Show sidebar", "aria-controls": "dk-page-list", "aria-expanded": !collapsed, onClick: toggle, children: _jsx(PanelLeftIcon, {}) })) : null] }));
 }
 function MenuIcon({ open }) {
     return (_jsx("svg", { viewBox: "0 0 24 24", width: "18", height: "18", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true", children: open ? _jsx("path", { d: "M18 6 6 18M6 6l12 12" }) : _jsx("path", { d: "M4 6h16M4 12h16M4 18h16" }) }));

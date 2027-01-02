@@ -83,7 +83,24 @@ export function BaseTabs({ ref, groupId, persist = false, defaultValue, value: c
         }, ...props, children: _jsx(PanelsContext, { value: useMemo(() => ({ valueToId, panels }), [valueToId, panels]), children: props.children }) }));
 }
 export const BaseTabsList = Primitive.List;
-export const BaseTabsTrigger = Primitive.Trigger;
+/**
+ * A tab. Radix focuses a pressed tab from its script, and a browser draws an element focused that way
+ * with the ring meant for the keyboard. So a press Radix takes (the main button, without Control)
+ * marks the tab until it loses focus or takes a key, and base.css leaves a marked tab's ring out.
+ */
+export function BaseTabsTrigger({ onMouseDown, onKeyDown, onBlur, ...props }) {
+    return (_jsx(Primitive.Trigger, { ...props, onMouseDown: (event) => {
+            if (event.button === 0 && !event.ctrlKey)
+                event.currentTarget.setAttribute('data-pressed', '');
+            onMouseDown?.(event);
+        }, onKeyDown: (event) => {
+            event.currentTarget.removeAttribute('data-pressed');
+            onKeyDown?.(event);
+        }, onBlur: (event) => {
+            event.currentTarget.removeAttribute('data-pressed');
+            onBlur?.(event);
+        } }));
+}
 /** A panel, registered so that a fragment naming it, or an element inside it, opens it. */
 export function BaseTabsContent({ value, ref, ...props }) {
     const context = use(PanelsContext);
@@ -109,7 +126,7 @@ export function TabsList({ className, ...props }) {
     return _jsx(Primitive.List, { ...props, className: ['flex gap-1 text-dk-secondary-foreground overflow-x-auto px-2 py-1 not-prose', className].filter(Boolean).join(' ') });
 }
 export function TabsTrigger({ className, ...props }) {
-    return (_jsx(Primitive.Trigger, { ...props, className: [
+    return (_jsx(BaseTabsTrigger, { ...props, className: [
             'inline-flex items-center gap-2 whitespace-nowrap text-dk-muted-foreground py-1.5 px-2 text-sm font-medium transition-colors [&_svg]:size-4 hover:text-dk-accent-foreground disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-dk-primary',
             className,
         ]

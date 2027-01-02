@@ -8,7 +8,7 @@ import { Toc, TocPopover, TocProvider } from "@/components/toc";
 import site from "@/docs.config";
 import { pageMarkdown } from "@/lib/markdown.server";
 import { pageTags } from "@/lib/meta";
-import * as server from "@/lib/source.server";
+import { findPage, nav, neighbours } from "@/lib/source.server";
 import { fetchStars } from "@/lib/stars.server";
 import { loadPage } from "darjeeling/page";
 import type { Route } from "darjeeling/route";
@@ -18,10 +18,10 @@ import { use, useMemo } from "react";
 
 export async function loader({ params }: Route.LoaderArgs) {
   const slug = (params["*"] ?? "").replace(/\/$/, "");
-  const page = server.findPage(slug);
+  const page = findPage(slug);
   if (!page) throw new Response("Not found", { status: 404 });
   const components: PageData = {
-    latestPost: slug === "" ? server.nav.posts[0] : undefined,
+    latestPost: slug === "" ? nav.posts[0] : undefined,
     stars: slug === "ecosystem" ? await fetchStars(resourceSlugs) : undefined,
   };
   return {
@@ -30,8 +30,8 @@ export async function loader({ params }: Route.LoaderArgs) {
     title: page.title ?? "",
     description: page.description,
     markdown: await pageMarkdown(page),
-    nav: server.nav,
-    neighbours: server.neighbours(slug),
+    nav,
+    neighbours: neighbours(slug),
     components,
   };
 }

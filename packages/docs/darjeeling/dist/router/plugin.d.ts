@@ -13,6 +13,12 @@ export type RouterOptions = {
     root?: string;
     /** Where the build goes: `build`, with the site in `build/client`. */
     buildDirectory?: string;
+    /**
+     * Whether `404.html` keeps the page's scripts. Without them (the default) it is HTML alone, which
+     * loads nothing for an address that isn't one; a site whose 404 page has a menu, a search or a theme
+     * switch needs them, and the page runs from the data in its HTML at whatever address was missing.
+     */
+    notFoundScripts?: boolean;
     /** Dev-mode inline commenting overlay (default `true` in `vite dev`; always off in production builds). */
     comments?: boolean;
 };

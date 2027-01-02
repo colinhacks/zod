@@ -6,7 +6,7 @@ import { DocsShell, type PageList } from './components/shell';
 export type PageData = {
     /** The page's slug: `''` for the first page, `postgres` for `/postgres`. */
     slug: string;
-    /** Its file in `content/docs`. */
+    /** Its file, from the site's folder of pages. */
     path: string;
     title: string;
     description: string;

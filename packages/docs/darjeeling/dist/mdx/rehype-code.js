@@ -85,6 +85,22 @@ const transformerTab = {
         };
     },
 };
+/**
+ * One space in each empty line of a block. A line is an element of its own, and a browser leaves an
+ * empty one out of a selection, so code copied by hand lost its blank lines; the copy button takes
+ * the space out again (../components/code-copy.tsx).
+ */
+const fillEmptyLines = (node) => {
+    for (const child of node.children ?? []) {
+        const { class: name, className } = child.properties ?? {};
+        if (String(name ?? className ?? '').split(/[ ,]/).includes('line')) {
+            if (textOf(child) === '')
+                child.children = [{ type: 'text', value: ' ' }];
+        }
+        else
+            fillEmptyLines(child);
+    }
+};
 /** The comment notations: `// [!code highlight]`, `[!code word:…]`, `[!code ++]` and `[!code focus]`. */
 export const notationTransformers = () => [
     transformerNotationHighlight({ matchAlgorithm: 'v3' }),
@@ -119,7 +135,7 @@ export async function shikiTheme(name) {
  * colour, `plaintext` for a block with no language, the fence's `title`, `noCopy` and `lineNumbers` as props, and the language's icon.
  */
 export function rehypeCode(options = {}) {
-    const { langs, transformers = [], ...rest } = options;
+    const { langs, transformers = [], terminal = true, ...rest } = options;
     const codeOptions = {
         themes: { light: 'github-light', dark: 'github-dark' },
         defaultColor: false,
@@ -139,7 +155,7 @@ export function rehypeCode(options = {}) {
             await shiki.loadLanguage(lang);
         }
         const raw = code.endsWith('\n') ? code.slice(0, -1) : code;
-        const terminalPlan = planTerminalHighlight(shiki, lang, raw, codeOptions);
+        const terminalPlan = terminal ? planTerminalHighlight(shiki, lang, raw, codeOptions) : undefined;
         let postprocess;
         const fragment = shiki.codeToHast(terminalPlan ? terminalPlan.shikiCode : raw, {
             ...codeOptions,
@@ -161,6 +177,7 @@ export function rehypeCode(options = {}) {
         });
         if (postprocess?.length)
             await Promise.all(postprocess.map((run) => run({ highlighter: shiki })));
+        fillEmptyLines(fragment);
         return fragment;
     }
     const stampSource = (node, source) => {

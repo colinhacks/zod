@@ -21,6 +21,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { frontmatterSchema } from "./collections.js";
 import { commentsPlugin } from "./comments/plugin.js";
+import { docsFolder, hiddenFiles } from "./mdx/page-files.js";
 import { router } from "./router/plugin.js";
 import { docsRoutes } from "./routes.js";
 export { frontmatterSchema } from "./collections.js";
@@ -73,7 +74,13 @@ function collectAfterCompile() {
 }
 const RUNTIME = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './collections-runtime.ts' : './collections-runtime.js', import.meta.url));
 const SERVER = 'collections/server';
-const glob = (dir, eager, name) => `import.meta.glob(${JSON.stringify(`/${dir}/**/*.{mdx,md}`)}, ${JSON.stringify({ query: `?collection=${name}`, eager })})`;
+const escapeGlob = (file) => file.replace(/[\\()[\]{}!*?]/g, '\\$&');
+/** A collection's files, but `exclude`'s, each a file or a folder. */
+const glob = ({ name, dir: folder }, exclude, eager) => {
+    const dir = escapeGlob(folder);
+    const patterns = [`/${dir}/**/*.{mdx,md}`, ...exclude.map(escapeGlob).flatMap((file) => [`!/${dir}/${file}`, ...(/\.mdx?$/.test(file) ? [] : [`!/${dir}/${file}/**`])])];
+    return `import.meta.glob(${JSON.stringify(patterns)}, ${JSON.stringify({ query: `?collection=${name}`, eager })})`;
+};
 /**
  * The site's collections: `collections/server` and `collections/browser`, and each of their files
  * compiled (./mdx/compile.ts) when it is imported as `<file>?collection=<name>`.
@@ -89,14 +96,15 @@ const glob = (dir, eager, name) => `import.meta.glob(${JSON.stringify(`/${dir}/*
  */
 function collections({ mdx, collections: own = {}, comments }) {
     const options = mdx ?? (async (environment) => (await import("./mdx/options.js")).docsMdxOptions(environment));
+    const pages = { name: 'docs', dir: '', exclude: [], schema: frontmatterSchema, mdx: options };
     const list = [
-        { name: 'docs', dir: 'content/docs', schema: frontmatterSchema, mdx: options },
+        pages,
         ...Object.entries(own).map(([name, config]) => {
             // Each is an export of `collections/server`.
             if (!/^[A-Za-z_$][\w$]*$/.test(name) || name === 'docs')
                 throw new Error(`darjeeling: a collection's name is a JavaScript name other than \`docs\`, not ${JSON.stringify(name)}`);
             const { dir, schema } = typeof config === 'string' ? { dir: config, schema: undefined } : config;
-            return { name, dir: dir.split(/[\\/]/).filter((part) => part && part !== '.').join('/'), schema, mdx: options };
+            return { name, dir: dir.split(/[\\/]/).filter((part) => part && part !== '.').join('/'), exclude: [], schema, mdx: options };
         }),
     ];
     const byName = new Map(list.map((collection) => [collection.name, collection]));
@@ -115,6 +123,7 @@ function collections({ mdx, collections: own = {}, comments }) {
         sharedDuringBuild: true,
         configResolved(config) {
             root = config.root;
+            Object.assign(pages, docsFolder(root));
         },
         resolveId: {
             filter: { id: /^collections\/(server|browser)$/ },
@@ -124,6 +133,9 @@ function collections({ mdx, collections: own = {}, comments }) {
             filter: { id: /^\0collections\/(server|browser)$/ },
             handler(id) {
                 const runtime = JSON.stringify(RUNTIME);
+                // A build leaves out each file it hides: what a collection holds is a script of the public
+                // site, and a page's text stayed in one that nothing linked to.
+                const files = (collection) => glob(collection, [...collection.exclude, ...hiddenFiles(path.join(root, collection.dir))], id === `\0${SERVER}`);
                 // Each collection is awaited, a top-level await: the server's build then keeps each file's
                 // module in a chunk of its own, as `collections/browser` imports it when a page renders;
                 // without it Rolldown inlines the MDX modules into the server's chunk, and the browser's
@@ -131,13 +143,13 @@ function collections({ mdx, collections: own = {}, comments }) {
                 if (id === `\0${SERVER}`) {
                     return [
                         `import { serverCollection, serverDocs } from ${runtime};`,
-                        ...list.map(({ name, dir }) => `export const ${name} = await ${name === 'docs' ? 'serverDocs' : 'serverCollection'}(${JSON.stringify(dir)}, ${glob(dir, true, name)});`),
+                        ...list.map((collection) => `export const ${collection.name} = await ${collection === pages ? 'serverDocs' : 'serverCollection'}(${JSON.stringify(collection.dir)}, ${files(collection)});`),
                     ].join('\n');
                 }
                 return [
                     `import { browserCollection } from ${runtime};`,
                     `export default {`,
-                    ...list.map(({ name, dir }) => `  ${JSON.stringify(name)}: browserCollection(${JSON.stringify(dir)}, ${glob(dir, false, name)}),`),
+                    ...list.map((collection) => `  ${JSON.stringify(collection.name)}: browserCollection(${JSON.stringify(collection.dir)}, ${files(collection)}),`),
                     `};`,
                 ].join('\n');
             },
@@ -409,7 +421,7 @@ function oneVite() {
  * Darjeeling's renderer over the site's routes (`docsRoutes()` unless it names its own), and
  * Darjeeling's own for `vite dev`.
  */
-export function darjeeling({ routes, root, appDirectory, buildDirectory, comments, ...options } = {}) {
+export function darjeeling({ routes, root, appDirectory, buildDirectory, comments, notFoundScripts, ...options } = {}) {
     return [
         oneVite(),
         siteAlias(),
@@ -420,6 +432,6 @@ export function darjeeling({ routes, root, appDirectory, buildDirectory, comment
         refreshBoundary(),
         serverExternals(),
         ...(comments === false ? [] : [commentsPlugin()]),
-        router({ routes: routes ?? docsRoutes(), root, appDirectory, buildDirectory, comments }),
+        router({ routes: routes ?? docsRoutes(), root, appDirectory, buildDirectory, comments, notFoundScripts }),
     ];
 }

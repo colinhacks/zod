@@ -1,5 +1,5 @@
 // A site's page tree (adapted; see THIRD_PARTY_LICENSES), which a site's own route may hand the
-// shell: the pages of `content/docs` under one root, whose names are the pages' titles. ./source.ts builds it.
+// shell: the site's pages under one root, whose names are the pages' titles. ./source.ts builds it.
 /** A path as the tree's URLs write it: a leading slash, and no trailing one. */
 function normalizeUrl(url) {
     if (url.startsWith('http://') || url.startsWith('https://'))

@@ -4,7 +4,7 @@ import site from "@/docs.config";
 import { BLOG_DESCRIPTION } from "@/lib/feed";
 import { formatDate } from "@/lib/format-date";
 import { pageTags } from "@/lib/meta";
-import * as server from "@/lib/source.server";
+import { posts as allPosts } from "@/lib/source.server";
 import { fetchStars } from "@/lib/stars.server";
 import { Link } from "darjeeling/components";
 import type { Route } from "darjeeling/route";
@@ -14,7 +14,7 @@ export async function loader() {
   const stars = await fetchStars(["colinhacks/zod"]);
   return {
     stars: stars["colinhacks/zod"],
-    posts: server.posts.map(({ url, title, description, date }) => ({ url, title, description, date })),
+    posts: allPosts.map(({ url, title, description, date }) => ({ url, title, description, date })),
   };
 }
 

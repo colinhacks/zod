@@ -8,6 +8,6 @@ export { blockId, pageMarkdown, rehypeSections, remarkQueryBlocks, remarkSection
 export { recmaSharedPopups } from "./recma-shared-popups.js";
 export { hangingIndent } from "./hanging-indent.js";
 export { diagnosticDirective, diagnosticsTransformer, errorCard, readDiagnostics } from "./diagnostics.js";
-export { drawsCard, isUnpublishedFile, ogSlugs, pageFileFor, pageFiles, pageSlugs, showUnpublished, sitePages } from "./page-files.js";
+export { docsFolder, drawsCard, hiddenFiles, isUnpublishedFile, ogSlugs, pageFileFor, pageFiles, pageSlugs, showUnpublished, sitePages } from "./page-files.js";
 export { parseCodeBlockAttributes, remarkCodeTab } from "./remark-code-tab.js";
 export { shikiTheme } from "./rehype-code.js";

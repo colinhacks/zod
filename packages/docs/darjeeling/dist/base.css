@@ -184,6 +184,11 @@
   initial-value: 0px;
 }
 
+/* A tab the pointer pressed draws no ring: the ring is the keyboard's (`BaseTabsTrigger`, ./components/tabs.tsx). */
+[role='tab'][data-pressed] {
+  outline: none !important;
+}
+
 /* ── Shiki's code blocks: both themes' colours, line highlights, diffs and line numbers ── */
 
 .shiki:not(.not-darjeeling-codeblock *) {
@@ -213,6 +218,7 @@
     padding-right: var(--padding-right);
   }
 
+  /* A popup's, since ./mdx/rehype-code.ts puts a space in a block's own. */
   .line:empty {
     height: 1lh;
   }

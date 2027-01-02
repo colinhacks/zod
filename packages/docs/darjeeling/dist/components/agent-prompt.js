@@ -2,6 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useState } from 'react';
 import { Callout } from './callout';
+import { emptyBlankLines } from './code-copy';
 /** The selector of an agent card (its `data-agent-prompt`), by which `<CopyAgentPrompt>` finds the card it copies. */
 export const AGENT_PROMPT_SELECTOR = '[data-agent-prompt]';
 /**
@@ -10,7 +11,9 @@ export const AGENT_PROMPT_SELECTOR = '[data-agent-prompt]';
  * copy this, so the prompt is written once, in the page's code block.
  */
 export function agentPromptText(card) {
-    const lines = [...card.querySelectorAll('pre .line')].map((line) => line.textContent ?? '');
+    const clone = card.cloneNode(true);
+    emptyBlankLines(clone);
+    const lines = [...clone.querySelectorAll('pre .line')].map((line) => line.textContent ?? '');
     return lines.join('\n').trimEnd() + '\n';
 }
 /**

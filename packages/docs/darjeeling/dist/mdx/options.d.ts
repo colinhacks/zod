@@ -27,6 +27,13 @@ export type DocsMdxOptions = {
     colorReplacements?: RehypeCodeOptions['colorReplacements'];
     /** A site's own Shiki transformers, run after the diagnostics and Twoslash and before the hanging indent. */
     transformers?: NonNullable<RehypeCodeOptions['transformers']>;
+    /** `false` leaves a shell block with `$ ` prompts as highlighted code, not a terminal's transcript (./terminal.ts). */
+    terminal?: boolean;
+    /**
+     * `false` leaves each section's Markdown off its heading, and the heading without its copy button: a
+     * page is then smaller by the length of its source (./remark-sections.ts).
+     */
+    sections?: boolean;
 };
 /**
  * The MDX options of a docs page: GitHub Flavored Markdown, each heading's id (`## Title [#id]` for

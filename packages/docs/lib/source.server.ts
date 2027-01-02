@@ -5,7 +5,7 @@ import { contentOf } from "./pages.ts";
 
 type Entry = (typeof entries)[number];
 
-type Frontmatter = { title?: string; description?: string; author?: string; date?: string; draft?: boolean };
+type Frontmatter = { title?: string; description?: string; author?: string; date?: string; unpublished?: boolean };
 
 export type SourcePage = Frontmatter & {
   /** The file under `content`: `v4/index.mdx`. */
@@ -22,11 +22,11 @@ export type Post = SourcePage & { title: string; date: string };
 const slugOf = (file: string) => file.replace(/\.mdx?$/, "").replace(/(^|\/)index$/, "");
 
 const all: SourcePage[] = entries.map((entry) => {
-  const { title, description, author, date, draft } = entry as Frontmatter;
+  const { title, description, author, date, unpublished } = entry as Frontmatter;
   const { path } = entry.info;
   const slug = slugOf(path);
   const { toc, structuredData } = entry;
-  return { title, description, author, date, draft, path, slug, url: `/${slug}`, toc, structuredData };
+  return { title, description, author, date, unpublished, path, slug, url: `/${slug}`, toc, structuredData };
 });
 
 const folderOf = (page: SourcePage) => page.path.split("/").slice(0, -1).join("/");
@@ -36,15 +36,12 @@ export const docsPages = all
   .filter((page) => !page.slug.startsWith("blog/"))
   .sort((a, b) => folderOf(a).localeCompare(folderOf(b)) || a.path.localeCompare(b.path));
 
-const showDrafts = import.meta.env.DEV;
-
-/** Every post, the newest first. A draft is listed nowhere, and only the dev server opens one. */
+/** Every post, the newest first. An unpublished one is listed nowhere, and only the dev server has it. */
 export const posts = all
-  .filter((page): page is Post => page.slug.startsWith("blog/") && !page.draft)
+  .filter((page): page is Post => page.slug.startsWith("blog/") && !page.unpublished)
   .sort((a, b) => b.date.localeCompare(a.date));
 
-export const findPost = (slug: string) =>
-  all.find((page): page is Post => page.slug === `blog/${slug}` && (showDrafts || !page.draft));
+export const findPost = (slug: string) => all.find((page): page is Post => page.slug === `blog/${slug}`);
 
 export const findPage = (slug: string) => docsPages.find((page) => page.slug === slug);
 

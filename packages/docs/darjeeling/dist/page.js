@@ -11,6 +11,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 import browserCollections from 'collections/browser';
 import { use, useMemo } from 'react';
 import site from '@/docs.config';
+import { ParseScript } from './components/parse-script';
 import { DocsShell } from './components/shell';
 import { siteMeta, structuredData, titleOf, urlOf } from './site';
 const collections = browserCollections;
@@ -81,5 +82,5 @@ function PageContent({ data, collection = 'docs', components, title, before, foo
     const files = use(loadPage(data.path, collection));
     const json = collection === 'docs' && !data.slug ? structuredData(site, data.description) : undefined;
     const resolvedEditUrl = editUrl ?? (site.editBase ? `${site.editBase.replace(/\/$/, '')}/${data.path}` : undefined);
-    return (_jsx(DocsShell, { ...props, tree: data.tree, title: title ?? data.title, toc: files.flatMap((file) => file.toc).filter((item) => item.depth <= 3), github: site.repo, nav: nav ?? site.nav, editUrl: resolvedEditUrl, variadic: variadic ?? site.variadic, stars: stars ?? data.stars, before: _jsxs(_Fragment, { children: [json ? _jsx("script", { type: "application/ld+json", dangerouslySetInnerHTML: { __html: json } }) : null, before] }), footer: footer ?? site.footer, children: files.map((file, i) => (_jsx(file.default, { components: components }, i))) }));
+    return (_jsx(DocsShell, { ...props, tree: data.tree, title: title ?? data.title, toc: files.flatMap((file) => file.toc).filter((item) => item.depth <= 3), github: site.repo, nav: nav ?? site.nav, editUrl: resolvedEditUrl, variadic: variadic ?? site.variadic, stars: stars ?? data.stars, before: _jsxs(_Fragment, { children: [json ? _jsx(ParseScript, { type: "application/ld+json", html: json }) : null, before] }), footer: footer ?? site.footer, children: files.map((file, i) => (_jsx(file.default, { components: components }, i))) }));
 }

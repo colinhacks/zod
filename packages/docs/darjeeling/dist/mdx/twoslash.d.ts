@@ -14,12 +14,16 @@ export declare function mountPackage({ name, root, entries }: MountedPackage): R
 export type DocsTwoslashOptions = {
     /** Packages mounted into every block from their source (`mountPackage`). */
     packages?: MountedPackage[];
+    /** Files of the site whose ambient declarations (`declare global`, `declare module`) every block sees without importing them, from its root: `['lib/fixtures.ts']`. */
+    globals?: string[];
     /** Compiler options for every block, over `noEmit` and `allowImportingTsExtensions`. */
     compilerOptions?: Record<string, unknown>;
     /** A last rewrite of each hover's text, after Shiki's default processing. */
     processHoverInfo?: (info: string) => string;
     /** Documentation longer than this many characters is left out of a popup (default 400). */
     docsLimit?: number;
+    /** What else a block's result depends on besides its code, the mounted files, the compiler options and the lockfile: a hash of a workspace package's source, say. The cache starts again when it changes. */
+    cacheKey?: string;
 };
 /**
  * The options every block is checked with; scripts and tests reach Twoslash through these too.
@@ -32,10 +36,11 @@ export type DocsTwoslashOptions = {
  * server gives a module (2026-12-12). Twoslash's own `fsMap` would hold them too, but it takes the
  * disk away from every block, and with it the site's `node_modules`.
  */
-export declare function twoslashOptions({ packages, compilerOptions }?: DocsTwoslashOptions, root?: string): {
+export declare function twoslashOptions(options?: DocsTwoslashOptions, root?: string): {
     vfsRoot: string;
     tsModule: typeof ts;
     compilerOptions: {
+        types?: string[] | undefined;
         allowImportingTsExtensions: boolean;
         noEmit: boolean;
     };
@@ -48,6 +53,6 @@ export declare function twoslashOptions({ packages, compilerOptions }?: DocsTwos
  * the dev server checks again only the blocks an edit changed: without it every compile checked every
  * block, and the dev server's memory grew by gigabytes per edit until it stopped (Reylo's site,
  * 2026-10-11). The directory is named for everything else a result depends on (the mounted
- * packages' source, the compiler options, the site's dependencies), so none of it can go stale.
+ * packages' source, the compiler options, the site's dependencies, its `cacheKey`), so none of it can go stale.
  */
 export declare function docsTwoslash(options?: DocsTwoslashOptions): import("shiki").ShikiTransformer;

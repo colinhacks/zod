@@ -57,7 +57,8 @@ export declare function rehypeSections(): (tree: Node, file: File) => void;
  * frontmatter): its title as the h1, its description as a quote, then every file read as each
  * heading's copy button reads its section, each query with what the page shows for it, with each
  * link made absolute, a link to a section (`#…`) to the page's address and a link to another page
- * (`/…`) to the site's. A site serves it as the page's own Markdown, to an agent that asks for
+ * (`/…`) to the site's. `page` is the page's path on the site or its whole address, as `urlOf` gives it.
+ * A site serves it as the page's own Markdown, to an agent that asks for
  * Markdown (HANDBOOK, "Markdown for agents"), and joins its pages' for `/llms.txt`. The query results
  * are the ones the site's last compile recorded, so the route runs after the page compiles, as a
  * route rendered at build time does.

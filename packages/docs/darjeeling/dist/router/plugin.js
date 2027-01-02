@@ -22,9 +22,32 @@ const CLIENT = 'virtual:darjeeling/client';
 const SERVER = 'virtual:darjeeling/server';
 /** Darjeeling's own modules, by absolute path: a `.js` beside this file once built, the source's `.tsx` in development. */
 const own = (file) => fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? file : file.replace(/\.tsx?$/, '.js'), import.meta.url));
+/** A module of the build alone: the site's content as `collections/server` has it, and any file named `*.server.ts` (`darjeeling/page.server`), but one imported as its text or address (`?raw`, `?url`). */
+const isServerModule = (id) => id === '\0collections/server' || /\.server\.[cm]?[jt]sx?(?:$|\?(?!(?:.*&)?(?:raw|url)\b))/.test(id);
 /** Whether a module's source has a default export: a route without one only answers with a file. */
 const hasDefault = (source) => /\bexport\s+default\b|\bexport\s*\{[^}]*\bas\s+default\b/.test(source);
-/** Every identifier a node names, as a reference or not (overcounting keeps an import, never drops one wrongly). */
+/**
+ * The keys of a node that hold a name rather than a reference: a property's, a method's, a label's.
+ * `data.nav` and `{ nav: … }` don't use an import called `nav`; `{ nav }`, whose value is the
+ * identifier, and `data[nav]` do.
+ */
+const NAME_KEYS = {
+    MemberExpression: { key: 'property', unless: 'computed' },
+    Property: { key: 'key', unless: 'computed' },
+    MethodDefinition: { key: 'key', unless: 'computed' },
+    PropertyDefinition: { key: 'key', unless: 'computed' },
+    AccessorProperty: { key: 'key', unless: 'computed' },
+    LabeledStatement: { key: 'label' },
+    BreakStatement: { key: 'label' },
+    ContinueStatement: { key: 'label' },
+    ExportSpecifier: { key: 'exported' },
+    JSXAttribute: { key: 'name' },
+    JSXMemberExpression: { key: 'property' },
+};
+/**
+ * Every name a node refers to, into `into`. A name a function declares for itself counts as the
+ * module's (overcounting keeps an import, never drops one wrongly).
+ */
 function namesIn(node, into) {
     if (!node || typeof node !== 'object')
         return;
@@ -34,10 +57,14 @@ function namesIn(node, into) {
         return;
     }
     const n = node;
-    if ((n.type === 'Identifier' || n.type === 'JSXIdentifier') && typeof n.name === 'string')
+    if (n.type === 'Identifier' && typeof n.name === 'string')
         into.add(n.name);
+    if (n.type === 'JSXIdentifier' && typeof n.name === 'string')
+        into.add(n.name);
+    const named = NAME_KEYS[n.type];
+    const skip = named && !(named.unless && n[named.unless]) ? named.key : undefined;
     for (const key in n)
-        if (key !== 'type' && key !== 'start' && key !== 'end')
+        if (key !== 'type' && key !== 'start' && key !== 'end' && key !== skip)
             namesIn(n[key], into);
 }
 /** The names a top-level statement declares, for those that only declare: imports, functions, classes, variables. */
@@ -301,6 +328,33 @@ export function router(options) {
                 return out === null ? null : { code: out, map: null };
             },
         },
+        // A build-only module that reached the browser after all. Nothing would fail: every page would
+        // load every other page's script (zod.dev's loaded 825 KB of them, 2026-12-23), and only a
+        // warning about `node:fs` would say so.
+        generateBundle(_, bundle) {
+            if (this.environment.config.consumer !== 'client')
+                return;
+            const found = Object.values(bundle).flatMap((chunk) => (chunk.type === 'chunk' ? Object.entries(chunk.modules) : [])).filter(([id, { renderedLength }]) => renderedLength > 0 && isServerModule(id));
+            if (!found.length)
+                return;
+            const name = (id) => (id.startsWith('\0') ? id.slice(1) : path.relative(root, id.split('?')[0]));
+            // From the module back to the route that imports it, the shortest way.
+            const wayTo = (id) => {
+                const ways = [[id]];
+                const seen = new Set([id]);
+                for (let way = ways.shift(); way; way = ways.shift()) {
+                    if (routeFiles.has(way[0].split('?')[0]))
+                        return way;
+                    for (const importer of this.getModuleInfo(way[0])?.importers ?? [])
+                        if (!seen.has(importer))
+                            (seen.add(importer), ways.push([importer, ...way]));
+                }
+                return [id];
+            };
+            const ways = [...new Set(found.map(([id]) => wayTo(id).map(name).join(' > ')))];
+            this.error(`darjeeling: modules of the build alone are in the browser's scripts:\n${ways.map((way) => `  ${way}`).join('\n')}\n` +
+                'The browser gets a route without its `loader` and the imports only the loader uses, so something else there uses one of these, or has a variable of the same name. Move that use into the loader and its result into what the loader returns, or rename the variable.');
+        },
         // An edit marks the server side's modules stale (`runnerOf`), and nothing more happens there.
         hotUpdate: {
             handler({ file, modules }) {
@@ -509,10 +563,12 @@ export function router(options) {
         }
         else
             rmSync(index, { force: true });
-        // The page a static host serves for an address it has no file for: `/404` without the module
-        // that starts the router, which on a missing address would find no data for it.
+        // The page a static host serves for an address it has no file for: `/404`, without the module that
+        // starts the router unless the site keeps it.
         const missing = path.join(site, '404', 'index.html');
-        if (existsSync(missing)) {
+        if (existsSync(missing) && options.notFoundScripts)
+            writeFileSync(path.join(clientDir, '404.html'), readFileSync(missing));
+        else if (existsSync(missing)) {
             const html = readFileSync(missing, 'utf8').replace(/<script\b[^>]*\btype="module"[^>]*>[\s\S]*?<\/script>|<link\b[^>]*\brel="modulepreload"[^>]*>/g, '');
             if (/\btype="module"/.test(html))
                 throw new Error('darjeeling: 404.html still holds a module script');

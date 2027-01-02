@@ -9,11 +9,12 @@ import { docs } from 'collections/server';
 import site from '@/docs.config';
 import { drawsCard, pageFileFor, pageFiles, pageSlugs } from "./mdx/page-files.js";
 import { pageMarkdown } from "./mdx/remark-sections.js";
+import { urlOf } from './site';
 import { createSource } from "./source.js";
 export { createSource } from "./source.js";
-/** The site's pages (`content/docs`): each page by its slugs, and the page tree. A page's `data` is its entry of the `docs` collection: its frontmatter, `toc`, `structuredData` and `getText`. */
+/** The site's pages: each page by its slugs, and the page tree. A page's `data` is its entry of the `docs` collection: its frontmatter, `toc`, `structuredData` and `getText`. */
 export const source = createSource(docs.docs);
-/** The site's pages in reading order, by slug (`''` for the first): the config's `pages`, or every page of `content/docs`. */
+/** The site's pages in reading order, by slug (`''` for the first): the config's `pages`, or every page it has. */
 export function sitePageSlugs() {
     return [...(site.pages ?? pageSlugs())];
 }
@@ -25,7 +26,7 @@ export function sitePageSlugs() {
 export async function markdownOf(slug, transform = (source) => source) {
     const files = slug ? [pageFileFor(slug)] : pageFiles();
     const sources = await Promise.all(files.map(async (file) => transform(await readFile(file, 'utf8'))));
-    return pageMarkdown(sources, { site: site.url, page: slug ? `/${slug}` : '/' });
+    return pageMarkdown(sources, { site: site.url, page: urlOf(site, slug) });
 }
 /** The address of a page's Markdown: its own `.md` on a site of several pages, `/llms.txt` on a site of one. */
 export function markdownHref(slug) {

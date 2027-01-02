@@ -4,7 +4,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // a faded colour, 1200 by 630, in the site's colours and fonts. Drawn by @vercel/og's ImageResponse
 // (Satori), which lays out flex boxes only, so every element with more than one child is a flex box.
 // Run in Node only, by Darjeeling's card route (`routes/og.ts`) or by a site's own route for pages
-// outside `content/docs` (a blog post).
+// outside the site's folder of pages (a blog post).
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 export const ogSize = { width: 1200, height: 630 };

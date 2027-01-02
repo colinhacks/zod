@@ -2,7 +2,6 @@ import "./global.css";
 import interLatin from "@/assets/fonts/inter-latin.woff2?url";
 import { Banner } from "@/components/banner";
 import { InkeepBubble } from "@/components/inkeep-bubble";
-import { NoThemeKey } from "@/components/no-theme-key";
 import Scroller from "@/components/scroller";
 import { SearchProvider } from "@/components/search";
 import { Analytics } from "@vercel/analytics/react";
@@ -20,7 +19,7 @@ export const links: Route.LinksFunction = () => [
 
 export default function Root({ children }: { children: ReactNode }) {
   return (
-    <DocsDocument>
+    <DocsDocument themeKey={false} keepInPlace={false}>
       <Banner id="zod46">
         💎 Zod 4.6 is out! <span>&nbsp;</span>
         <a className="underline" href="/blog/zod-4-6">
@@ -31,7 +30,6 @@ export default function Root({ children }: { children: ReactNode }) {
       <InkeepBubble />
       <Analytics />
       <Scroller />
-      <NoThemeKey />
     </DocsDocument>
   );
 }

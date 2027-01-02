@@ -2,9 +2,9 @@ import type { CollectionEntry, Frontmatter } from './collections';
 import type { PageData } from './page';
 import { type Source } from './source.ts';
 export { createSource, type Page, type Source } from './source.ts';
-/** The site's pages (`content/docs`): each page by its slugs, and the page tree. A page's `data` is its entry of the `docs` collection: its frontmatter, `toc`, `structuredData` and `getText`. */
+/** The site's pages: each page by its slugs, and the page tree. A page's `data` is its entry of the `docs` collection: its frontmatter, `toc`, `structuredData` and `getText`. */
 export declare const source: Source<CollectionEntry<Frontmatter>>;
-/** The site's pages in reading order, by slug (`''` for the first): the config's `pages`, or every page of `content/docs`. */
+/** The site's pages in reading order, by slug (`''` for the first): the config's `pages`, or every page it has. */
 export declare function sitePageSlugs(): string[];
 /**
  * A page as Markdown, for an agent (`pageMarkdown`): its files' sources, each first rewritten by

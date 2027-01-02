@@ -6,6 +6,8 @@
 // are searched as the text they show. The page is then cut at its headings, and each section into
 // the things a reader would land on: a paragraph, a list item, a table's row, a code block.
 import { toAgentMarkdown } from "../mdx/remark-sections.js";
+/** The search itself, as the dialog runs it, for a site that answers a query elsewhere (an API, an MCP server): `search(prepare(index), 'install')`. */
+export { prepare, search } from "./engine.js";
 const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 /**
  * Markdown's inline syntax taken off, except the backticks around code, which the dialog draws as

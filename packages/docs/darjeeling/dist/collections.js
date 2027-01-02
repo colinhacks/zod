@@ -1,5 +1,6 @@
-// A site's content collections: `docs`, the pages of `content/docs`, and any others the site names in
-// its vite.config.ts (`darjeeling({ collections })`), each a folder of MDX files whose frontmatter a
+// A site's content collections: `docs`, the site's pages (`content/docs`, or the folder its
+// package.json names, `docsFolder` in ./mdx/page-files.ts), and any others the site names in its
+// vite.config.ts (`darjeeling({ collections })`), each a folder of MDX files whose frontmatter a
 // schema may check. The site reads them as `collections/server` (every entry, compiled, at build
 // time) and `collections/browser` (each file's module, loaded when a page asks for it), which
 // ./vite.ts provides; ../collections.d.ts types them from the site's own `collections`.

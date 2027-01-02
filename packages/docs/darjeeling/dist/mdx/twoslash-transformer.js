@@ -4,7 +4,7 @@
 // ../components/twoslash.tsx, the documentation's Markdown highlighted with the block's own themes,
 // and each block's result kept on disk. ./twoslash.ts adds the site's options to it.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { createTransformerFactory, rendererRich } from '@shikijs/twoslash/core';
@@ -27,13 +27,24 @@ const ignoreClass = 'dk-copy-ignore';
  */
 let instance;
 let release;
-/** A block's Twoslash result on disk, under `dir`, by a hash of its code. */
+/**
+ * A block's Twoslash result on disk, under `dir`, by a hash of its code. `dir` is one of a folder of
+ * them, named for what the results depend on (./twoslash.ts), and a new one takes the place of the
+ * oldest past `KEPT`: a site whose `cacheKey` follows a library's source starts one at each edit of it.
+ */
+const KEPT = 8;
 export function fileSystemTypesCache(dir) {
     const file = (code) => path.join(dir, `${createHash('SHA256').update(code).digest('hex').slice(0, 12)}.json`);
     return {
         init() {
             try {
-                mkdirSync(dir, { recursive: true });
+                if (!mkdirSync(dir, { recursive: true }))
+                    return;
+                const caches = path.dirname(dir);
+                const aged = readdirSync(caches).map((name) => path.join(caches, name)).filter((cache) => cache !== dir);
+                aged.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+                for (const old of aged.slice(KEPT - 1))
+                    rmSync(old, { recursive: true, force: true });
             }
             catch { }
         },
@@ -44,9 +55,35 @@ export function fileSystemTypesCache(dir) {
             return JSON.parse(readFileSync(at, 'utf-8'));
         },
         write(code, data) {
+            // Another process may have taken the folder for an old one.
+            mkdirSync(dir, { recursive: true });
             writeFileSync(file(code), JSON.stringify(data), 'utf-8');
         },
     };
+}
+/** The name a block's code goes by before its first `// @filename:`, by its language. */
+const UNNAMED = ['index.ts', 'index.tsx', 'index.js', 'index.jsx'];
+/**
+ * Takes a block's files (`// @filename: app/todos.ts`) out of the checker. Every block shares
+ * it, and Twoslash only empties a block's files once it is done, or leaves them whole when the block
+ * throws: an empty `todos.ts` then stood in for a later block's `todos.tsx`, so a correct block failed
+ * depending on what came before it on the page. A file of the site's own by the same name shows again
+ * once a block's is gone, so its name leaves the program too, or the real one's declarations would
+ * reach every later block. `deleteFile` takes only a file the program holds, and an emptied one isn't.
+ */
+function forgetFiles(check, code, root) {
+    const names = [...UNNAMED, ...[...code.matchAll(/^[ \t]*\/\/\s?@filename:[ \t]*(.+?)[ \t]*$/gm)].map((line) => line[1])];
+    const files = names.map((name) => path.posix.join(root.replace(/\\/g, '/'), name));
+    for (const env of check.getCacheMap()?.values() ?? []) {
+        for (const file of files) {
+            env.sys.deleteFile?.(file);
+            if (!env.sys.fileExists(file))
+                continue;
+            env.createFile(file, ' ');
+            env.deleteFile(file);
+            env.sys.deleteFile?.(file);
+        }
+    }
 }
 /** Shiki's Twoslash transformer, for ./rehype-code.ts, rendering its popups as ../components/twoslash.tsx's. */
 export function transformerTwoslash(options = {}) {
@@ -66,7 +103,15 @@ export function transformerTwoslash(options = {}) {
             },
         }));
     };
-    const twoslasher = Object.assign((...args) => get()(...args), { getCacheMap: () => get().getCacheMap() });
+    const twoslasher = Object.assign((...args) => {
+        const check = get();
+        try {
+            return check(...args);
+        }
+        finally {
+            forgetFiles(check, args[0], twoslashOptions.vfsRoot ?? process.cwd());
+        }
+    }, { getCacheMap: () => get().getCacheMap() });
     const renderer = rendererRich({
         classExtra: ignoreClass,
         queryRendering: 'line',

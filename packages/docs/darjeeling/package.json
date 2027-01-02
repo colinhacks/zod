@@ -6,6 +6,11 @@
   "type": "module",
   "exports": {
     "./style.css": "./dist/style.css",
+    "./base.css": "./dist/base.css",
+    "./typography": {
+      "types": "./dist/typography.d.ts",
+      "default": "./dist/typography.js"
+    },
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"
@@ -93,7 +98,7 @@
     "estree-util-value-to-estree": "3.5.0",
     "github-slugger": "2.0.0",
     "hast-util-to-estree": "3.1.3",
-    "js-yaml": "4.3.2",
+    "js-yaml": "4.3.3",
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm": "3.1.0",
     "mdast-util-mdx": "3.0.0",
@@ -145,7 +150,8 @@
     "vite": "8.3.8"
   },
   "sideEffects": [
-    "./dist/style.css"
+    "./dist/style.css",
+    "./dist/base.css"
   ],
   "devEngines": {
     "packageManager": {

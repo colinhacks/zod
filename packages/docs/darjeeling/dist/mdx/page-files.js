@@ -28,40 +28,69 @@ export function isUnpublishedFile(filePath) {
         return false;
     }
 }
+const tidy = (file) => file.split(/[\\/]/).filter((part) => part && part !== '.').join('/');
 /**
- * Every page of `content/docs` (or `dir`) by slug, `''` for `index.mdx`: the first page first, the
- * rest by slug. Walks nested folders (`runtime/index.mdx` -> `runtime`, `runtime/ts.mdx` ->
- * `runtime/ts`) and skips pages marked `unpublished: true` in production builds.
+ * Where a site's pages are: `content/docs`, or what its package.json names, which every process that
+ * reads the pages can read (the Vite config, the build, a site's own scripts):
+ *
+ *   "darjeeling": { "docs": "content" }
+ *   "darjeeling": { "docs": { "dir": "content", "exclude": ["blog"] } }
  */
-export function pageSlugs(root = process.cwd(), dir = path.join('content', 'docs')) {
-    const docs = path.resolve(root, dir);
-    if (!existsSync(docs))
-        return [];
-    const includeUnpublished = showUnpublished();
-    const slugs = [];
-    const walk = (current, prefix) => {
-        for (const entry of readdirSync(current, { withFileTypes: true })) {
-            if (entry.name.startsWith('.'))
+export function docsFolder(root = process.cwd()) {
+    const file = path.join(root, 'package.json');
+    const own = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).darjeeling?.docs : undefined;
+    if (own === undefined)
+        return { dir: 'content/docs', exclude: [] };
+    const { dir, exclude = [] } = (typeof own === 'string' ? { dir: own } : (own ?? {}));
+    if (typeof dir !== 'string' || !tidy(dir) || !Array.isArray(exclude) || !exclude.every((name) => typeof name === 'string' && tidy(name)))
+        throw new Error(`darjeeling: "darjeeling.docs" in ${file} is a folder, "content", or { "dir": "content", "exclude": ["blog"] }, not ${JSON.stringify(own)}`);
+    if (!existsSync(path.join(root, dir)))
+        throw new Error(`darjeeling: "darjeeling.docs" in ${file} names ${dir}, which does not exist`);
+    return { dir: tidy(dir), exclude: exclude.map(tidy) };
+}
+/** Every `.mdx` and `.md` file under `dir`, from it with forward slashes, but hidden ones and `exclude`'s files and folders. */
+function filesIn(dir, exclude = []) {
+    const files = [];
+    const walk = (prefix) => {
+        for (const entry of readdirSync(path.join(dir, prefix), { withFileTypes: true })) {
+            const file = prefix + entry.name;
+            if (entry.name.startsWith('.') || exclude.includes(file))
                 continue;
-            const full = path.join(current, entry.name);
-            if (entry.isDirectory()) {
-                walk(full, prefix ? `${prefix}/${entry.name}` : entry.name);
-            }
-            else if (entry.name.endsWith('.mdx') || entry.name.endsWith('.md')) {
-                if (!includeUnpublished && isUnpublishedFile(full))
-                    continue;
-                const base = entry.name.replace(/\.mdx?$/, '');
-                const slug = base === 'index' ? prefix : prefix ? `${prefix}/${base}` : base;
-                slugs.push(slug);
-            }
+            if (entry.isDirectory())
+                walk(`${file}/`);
+            else if (/\.mdx?$/.test(entry.name))
+                files.push(file);
         }
     };
-    walk(docs, '');
-    slugs.sort();
+    if (existsSync(dir))
+        walk('');
+    return files;
+}
+/**
+ * The files of a collection's folder that a build leaves out, from the folder: those marked
+ * `unpublished: true`, unless they are shown (`showUnpublished`). Not only its routes: a file the
+ * collection holds is a script of the public site, which its address not being linked doesn't hide.
+ */
+export function hiddenFiles(dir) {
+    return showUnpublished() ? [] : filesIn(dir).filter((file) => isUnpublishedFile(path.join(dir, file)));
+}
+/**
+ * Every page of the site (`docsFolder`), or of `dir`, by slug, `''` for `index.mdx`: the first page
+ * first, the rest by slug. Walks nested folders (`runtime/index.mdx` -> `runtime`, `runtime/ts.mdx` ->
+ * `runtime/ts`) and skips pages marked `unpublished: true` in production builds.
+ */
+export function pageSlugs(root = process.cwd(), dir) {
+    const folder = dir === undefined ? docsFolder(root) : { dir, exclude: [] };
+    const docs = path.resolve(root, folder.dir);
+    const hidden = new Set(hiddenFiles(docs));
+    const slugs = filesIn(docs, folder.exclude)
+        .filter((file) => !hidden.has(file))
+        .map((file) => file.replace(/\.mdx?$/, '').replace(/(^|\/)index$/, ''))
+        .sort();
     return [...(slugs.includes('') ? [''] : []), ...slugs.filter((s) => s !== '')];
 }
-/** The file backing `slug` under `dir` (`content/docs` by default): `<slug>.mdx`, `<slug>/index.mdx`, or `.md`. */
-export function pageFileFor(slug, root = process.cwd(), dir = path.join('content', 'docs')) {
+/** The file backing `slug` in the site's folder of pages (`docsFolder`), or in `dir`: `<slug>.mdx`, `<slug>/index.mdx`, or `.md`. */
+export function pageFileFor(slug, root = process.cwd(), dir = docsFolder(root).dir) {
     const docs = path.resolve(root, dir);
     const candidates = slug
         ? [path.join(docs, `${slug}.mdx`), path.join(docs, `${slug}.md`), path.join(docs, slug, 'index.mdx'), path.join(docs, slug, 'index.md')]
@@ -69,12 +98,13 @@ export function pageFileFor(slug, root = process.cwd(), dir = path.join('content
     return candidates.find((file) => existsSync(file)) ?? candidates[0];
 }
 /**
- * The first page's files, in the order the page shows them: `content/docs/index.mdx`, then each file
+ * The first page's files, in the order the page shows them: its own, `content/docs/index.mdx`, then each file
  * of `content/sections/`, one per h2 section, by name, so that an edit compiles one section.
  */
 export function pageFiles(root = process.cwd()) {
     const sections = path.join(root, 'content', 'sections');
-    const names = existsSync(sections) ? readdirSync(sections).filter((name) => name.endsWith('.mdx')).sort() : [];
+    const hidden = new Set(hiddenFiles(sections));
+    const names = existsSync(sections) ? readdirSync(sections).filter((name) => name.endsWith('.mdx') && !hidden.has(name)).sort() : [];
     return [pageFileFor('', root), ...names.map((name) => path.join(sections, name))];
 }
 /**
@@ -87,7 +117,7 @@ export function drawsCard(slug, root = process.cwd()) {
         return false;
     return slug !== '' || !existsSync(path.join(root, 'app', 'routes', 'opengraph-image.tsx'));
 }
-/** The pages whose link preview Darjeeling draws (`drawsCard`), of `pages`: every page of `content/docs` by default. */
+/** The pages whose link preview Darjeeling draws (`drawsCard`), of `pages`: every page of the site by default. */
 export function ogSlugs(pages = pageSlugs(), root = process.cwd()) {
     return pages.filter((slug) => drawsCard(slug, root));
 }
